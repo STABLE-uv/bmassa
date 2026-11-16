@@ -17,15 +17,15 @@ library(bmassa)
 ```
 
 *bmassa* estimates the biomass of the taxa of a survey (phytoplankton,
-zooplankton, macroinvertebrates, fish and amphibians, adults and tadpoles)
-from their abundances, with prediction intervals. For each taxon it predicts the mean
+bacterioplankton, zooplankton, macroinvertebrates, fish and amphibians, adults
+and tadpoles) from their abundances, with prediction intervals. For each taxon it predicts the mean
 individual mass of a population, from its mean length when there is one and
 from typical masses otherwise, with hierarchical models fitted to published
 compilations and data sets. A taxon without reference data of its own is
 predicted from its closest relatives, and its interval widens accordingly.
 
 The models predict each group in the currency of its reference data:
-biovolume for phytoplankton, dry mass (molluscs without shell) for
+biovolume for phytoplankton and bacterioplankton, dry mass (molluscs without shell) for
 invertebrates and tadpoles, and wet mass for fish and adult amphibians. All
 the rows of an estimate are then converted to one currency, wet mass in mg
 by default (the one that all the groups but tadpoles reach), or dry mass,
@@ -64,7 +64,7 @@ identified; `species` is the full binomial). Optional columns:
 - `life_stage` and `sex`;
 - `count_unit`, required in phytoplankton: `"cell"` or `"natural_unit"`
   (colony or filament as counted), and `cells_per_unit`, the cells of a
-  natural unit where they were counted.
+  natural unit where they were counted; bacterioplankton is counted in cells.
 
 ```{r taxa}
 tx <- example_survey$taxa
@@ -360,9 +360,13 @@ stage), and values outside the range of whole animals (for instance
 oligochaetes with sediment in the gut), shells measured alone and studies
 already in the data bank were left out. Molluscs are without shell, as their
 dry mass, and the phosphorus of fish includes that of their bones: a median
-of 3.0 % of the dry mass, against 0.9 % in invertebrates. Phytoplankton and
-adult amphibians are not converted, nor rotifers to phosphorus (the
-reference data have no factors for them); tadpoles are (above).
+of 3.0 % of the dry mass, against 0.9 % in invertebrates. Adult amphibians
+are not converted, nor rotifers to phosphorus (the reference data have no
+factors for them); tadpoles are (above). Phytoplankton goes to nitrogen and
+phosphorus from its carbon, with models of the molar C:N and C:P of the
+seston of lakes, reservoirs and ponds fitted to the Limno-STOICH database
+(medians 9.0 and 233; version 0.7.0): the seston holds detritus and bacteria
+besides phytoplankton, which the rows note.
 
 ```{r nutrients}
 est_p <- convert_currency(est, to = "phosphorus", unit = "ug")
@@ -370,6 +374,45 @@ ep <- as.data.frame(est_p)
 ep[ep$site == "L1" & ep$status == "estimated",
    c("taxon_id", "converted_from", "ind_median", "ind_lower", "ind_upper", "unit")]
 ```
+
+## Bacterioplankton
+
+Bacteria and archaea of the plankton are counted together as cells, by
+epifluorescence microscopy or flow cytometry, and their biomass comes from
+their cell volume (version 0.7.0). Their models have no taxonomy: give the
+kingdom (`"Bacteria"` for the counts of all the prokaryotes) and, where it
+was measured, the mean cell volume of each sample in µm³ (`cell_volume_um3`
+in the abundance table), which is taken as known. Without it, a row takes
+the typical cell volume of freshwater bacterioplankton, fitted to 124 mean
+cell volumes of whole assemblages of 23 sources: a median of 0.081 µm³, and a
+new sample of a new data set between 0.021 and 0.31 µm³ (95 %). The carbon
+per cell comes from an allometry fitted to 44 pairs of cell volume and carbon
+of 6 sources, and the nitrogen and phosphorus from the carbon, with the molar
+C:N and C:P of bacterioplankton (medians 5.2 and 49). There is no dry mass,
+ash-free dry mass or energy of bacterioplankton.
+
+```{r bacterioplankton}
+bac_taxa <- data.frame(taxon_id = c("bac", "arc"), broad_group = "bacterioplankton",
+                       kingdom = c("Bacteria", "Archaea"), phylum = NA, class = NA,
+                       order = NA, family = NA, genus = NA, species = NA)
+bac_ab <- data.frame(site = c("L1", "L1", "L2"), taxon_id = c("bac", "arc", "bac"),
+                     abundance = c(2.1e6, 1.5e5, 3.4e6), per = "mL",
+                     cell_volume_um3 = c(0.062, NA, NA))
+bac <- estimate_biomass(bac_ab, bac_taxa, currency = "carbon", unit = "pg")
+as.data.frame(bac)[, c("site", "taxon_id", "method", "ind_median", "ind_lower", "ind_upper",
+                       "biomass_median", "biomass_unit")]
+```
+
+The bacteria of L1, with the cell volume of their sample, carry only the
+uncertainty of the carbon per cell; those of L2 and the archaea take the
+typical cell volume, with its uncertainty. Archaea counted apart, and groups of bacteria counted by FISH, take the
+models of whole assemblages, an extrapolation noted in `note`; cyanobacteria
+are phytoplankton. In the totals and the draws, the uncertainty of the
+models and the deviation of a new data set are shared by all the samples,
+and the deviation of each sample is its own. The carbon of bacterioplankton
+is the least certain of these models: in cross-validation, only 80 % of the
+values of a source left out fell inside their 95 % intervals
+(`vignette("tuesday-lake")`).
 
 ## Totals
 
@@ -522,7 +565,9 @@ left out deviate together); conversion factors with nested random intercepts
 and a crossed effect of habitat, without an effect of source (one to four
 sources in most models, nine to eleven in those of carbon, nitrogen and
 phosphorus of invertebrates; in most, most of the factors come from the data
-bank of Brey et al. 2010, which compiles many studies). The package keeps,
+bank of Brey et al. 2010, which compiles many studies); and the plankton
+models without taxonomy (bacterioplankton and the C:N and C:P of lake seston)
+with a random intercept of the source. The package keeps,
 for each node of each model, the estimate of its path from the root and its
 conditional variance (and its covariance with the path of its parent, which
 the simulation of totals needs), and predicts with base R.

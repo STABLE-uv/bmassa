@@ -138,10 +138,10 @@ test_that("invertebrates and fish go to nitrogen and phosphorus with their model
     expect_equal(e0$unit[i], "g")
     expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i] * 1e6), eta, tolerance = 1e-12)
     expect_match(e1$conversion[i], paste0("wet_mass->dry_mass.*; dry_mass->", el))
-    # Phytoplankton and amphibians are not converted.
-    phy <- e0$broad_group == "phytoplankton" & !is.na(e0$ind_median)
-    expect_true(all(is.na(e1$ind_median[phy])))
-    expect_true(all(grepl(paste("no conversion from biovolume to", el), e1$reason[phy])))
+    # Phytoplankton cells go through their carbon (version 0.7.0; see below);
+    # adult amphibians are not converted.
+    phy <- e0$broad_group == "phytoplankton" & !is.na(e0$ind_median) & e0$count_unit == "cell"
+    expect_true(all(!is.na(e1$ind_median[phy])))
     amph <- which(e0$broad_group == "amphibian" & e0$life_stage %in% "adult" & !is.na(e0$ind_median))
     expect_true(all(is.na(e1$ind_median[amph])))
     expect_match(e1$reason[amph[1]], paste("too few conversion factors for amphibians to", el))
@@ -175,6 +175,45 @@ test_that("phytoplankton cells follow Menden-Deuer and Lessard (2000), Table 4",
   k <- row_of("t02")
   expect_equal(e1$ind_median[k], 10^(-0.665 + 0.939 * log10(e0$ind_median[k])), tolerance = 1e-12)
   expect_match(e1$conversion[k], "extrapolated: prokaryote")
+})
+
+test_that("phytoplankton cells go to nitrogen and phosphorus through their carbon (hand calculation)", {
+  pm <- ref$plankton_models
+  c1 <- as.data.frame(suppressWarnings(convert_currency(est, to = "carbon", unit = "pg")))
+  for (el in c("nitrogen", "phosphorus")) {
+    r <- pm[pm$group == "phytoplankton" & pm$model == if (el == "nitrogen") "c_to_n" else "c_to_p", ]
+    expect_equal(nrow(r), 1L)
+    molar <- if (el == "nitrogen") 14.007 / 12.011 else 30.974 / 12.011
+    v <- r$var_intercept + r$sd_source^2 + r$sd_residual^2
+    x <- suppressWarnings(convert_currency(est, to = el, unit = "pg"))
+    e1 <- as.data.frame(x)
+    for (id in c("t01", "t02")) {
+      i <- row_of(id)
+      expect_equal(e1$ind_median[i], c1$ind_median[i] * molar / exp(r$intercept), tolerance = 1e-12)
+      expect_equal(tau2_of(e1, i) - tau2_of(c1, i), v, tolerance = 1e-10)
+      expect_match(e1$conversion[i], paste0("carbon->", el, ": molar"))
+      expect_match(e1$note[i], "lake seston")
+      expect_true(grepl("conversion", e1$uncertainty[i]))
+    }
+    expect_true(all(c("corman2026", "mdl2000") %in% cite_sources(x)$source_id))
+  }
+  # Natural units without cells_per_unit are not converted.
+  ab <- data.frame(site = "a", taxon_id = c("t01", "t01n"), abundance = 10, per = "mL")
+  e <- estimate_biomass(ab, cells_and_units)
+  out <- as.data.frame(suppressWarnings(convert_currency(e, to = "phosphorus")))
+  expect_false(is.na(out$ind_median[1]))
+  expect_true(is.na(out$ind_median[2]))
+  expect_match(out$reason[2], "single cells")
+  # In joint draws, nitrogen over carbon varies with the C:N alone; its
+  # parameter and source parts are shared by the taxa.
+  r <- pm[pm$group == "phytoplankton" & pm$model == "c_to_n", ]
+  joint <- suppressWarnings(simulate(est, nsim = 20000, seed = 31, currency = c("carbon", "nitrogen")))
+  n <- nrow(est$estimates)
+  ln <- function(j, i) log(joint$ind_mass[(j - 1L) * n + i, ])
+  d1 <- ln(2, row_of("t01")) - ln(1, row_of("t01"))
+  d2 <- ln(2, row_of("t02")) - ln(1, row_of("t02"))
+  expect_equal(stats::var(d1), r$var_intercept + r$sd_source^2 + r$sd_residual^2, tolerance = 0.05)
+  expect_equal(stats::cov(d1, d2), r$var_intercept + r$sd_source^2, tolerance = 0.1)
 })
 
 test_that("phytoplankton wet mass is the biovolume at 1 g/cm3, for cells and natural units", {

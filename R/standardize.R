@@ -12,7 +12,8 @@ name_suffix_rank <- c(idae = "FAMILY", aceae = "FAMILY", inae = "SUBFAMILY", oid
 stage_words <- c("larva", "larvae", "nymph", "nymphs", "pupa", "pupae", "adult", "adults",
                  "juvenile", "juveniles", "male", "males", "female", "females", "copepodite",
                  "copepodites", "nauplius", "nauplii", "imago", "imagines")
-group_hints <- list(phytoplankton = character(0), zooplankton = c(kingdom = "Animalia"),
+group_hints <- list(phytoplankton = character(0), bacterioplankton = character(0),
+                    zooplankton = c(kingdom = "Animalia"),
                     macroinvertebrate = c(kingdom = "Animalia"),
                     fish = c(kingdom = "Animalia", phylum = "Chordata"),
                     amphibian = c(kingdom = "Animalia", phylum = "Chordata", class = "Amphibia"))
@@ -28,8 +29,8 @@ synonym_status <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROP
 #' using it, in particular the rows with a `note`.
 #'
 #' @param taxa A data frame with one row per taxon: `taxon_id` (unique),
-#'   `broad_group` (`"phytoplankton"`, `"zooplankton"`, `"macroinvertebrate"`,
-#'   `"fish"` or `"amphibian"`) and `scientific_name` (the name as
+#'   `broad_group` (`"phytoplankton"`, `"bacterioplankton"`, `"zooplankton"`,
+#'   `"macroinvertebrate"`, `"fish"` or `"amphibian"`) and `scientific_name` (the name as
 #'   identified: a species, a genus, `"Genus sp."`, a family...). Optional
 #'   columns `kingdom`, `phylum`, `class`, `order` and `family` are sent as
 #'   hints that tell homonyms apart. Other columns are kept.
@@ -40,7 +41,11 @@ synonym_status <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROP
 #'   unchanged and these columns set (replacing columns of the same name):
 #'   * `kingdom`, `phylum`, `class`, `order`, `family`, `genus`, `species`:
 #'     the classification of the accepted taxon in the COL XR, `NA` below its
-#'     rank; for names not found, the values given in `taxa` (if any).
+#'     rank; for names not found, the values given in `taxa` (if any). The
+#'     domains of prokaryotes, `"Bacteria"` and `"Archaea"`, a rank above the
+#'     kingdom in the COL XR, are given as the kingdom of a name of that rank
+#'     (the counts of all the bacteria of a sample); the taxa below them have
+#'     the kingdoms of the COL XR (*Pseudomonadati*, *Bacillati*...).
 #'   * `col_id`, `col_name`, `col_rank`: identifier, accepted name and rank of
 #'     the taxon in the COL XR.
 #'   * `col_status`: status of the name given, e.g. `"accepted"` or
@@ -62,7 +67,7 @@ synonym_status <- c("SYNONYM", "HETEROTYPIC_SYNONYM", "HOMOTYPIC_SYNONYM", "PROP
 #' identification is uncertain beyond it. The broad group gives hints
 #' (Animalia for animals; Chordata for fish and amphibians; Amphibia for
 #' amphibians) and the answer must agree with it (phytoplankton outside
-#' Animalia). Among homonyms, the taxa expected in the broad group come first:
+#' Animalia, bacterioplankton among the bacteria and archaea). Among homonyms, the taxa expected in the broad group come first:
 #' in the zooplankton, rotifers, branchiopods, copepods and ostracods, then
 #' other arthropods (the cladoceran *Latona*, not the bivalve); in the
 #' macroinvertebrates, the phyla of freshwater invertebrates. The other taxa
@@ -181,6 +186,11 @@ standardize_taxa <- function(taxa, quiet = FALSE) {
       next
     }
     cls <- a$classification
+    # A name of the rank of domain (Bacteria, Archaea) has no kingdom: the
+    # domain is given as the kingdom (version 0.7.0).
+    if (is.na(cls[["KINGDOM"]]) && !is.null(a$domain) && !is.na(a$domain)) {
+      cls[["KINGDOM"]] <- a$domain
+    }
     for (r in main_ranks) out[[r]][i] <- unname(cls[toupper(r)])
     syn <- a$status %in% synonym_status || (a$status %in% c("AMBIGUOUS_SYNONYM", "MISAPPLIED"))
     res$col_id[i] <- if (syn && !is.na(a$accepted_key)) a$accepted_key else a$key
@@ -386,12 +396,18 @@ parse_colxr_usage <- function(r) {
     }
   }
   # The confidence is a number from 0 to 100, or absent (NA).
+  # The domain of prokaryotes (Bacteria, Archaea), a rank above the kingdom.
+  domain <- NA_character_
+  for (z in r$classification) {
+    if (identical(z$rank, "DOMAIN") && !is.null(z$name)) domain <- as.character(z$name)
+  }
   list(match_type = g(r$diagnostics, "matchType"),
        confidence = suppressWarnings(as.integer(g(r$diagnostics, "confidence"))),
        key = g(r$usage, "key"), name = g(r$usage, "canonicalName"), rank = g(r$usage, "rank"),
        status = g(r$usage, "status"), accepted_key = g(r$acceptedUsage, "key"),
        accepted_name = g(r$acceptedUsage, "canonicalName"),
-       accepted_rank = g(r$acceptedUsage, "rank"), classification = cls, keys = keys)
+       accepted_rank = g(r$acceptedUsage, "rank"), classification = cls, keys = keys,
+       domain = domain)
 }
 
 # Acceptance of an answer ----------------------------------------------------------
@@ -480,6 +496,8 @@ usage_acceptable <- function(a, target, form, group) {
   k <- cls[["KINGDOM"]]
   ok_group <- switch(group,
     phytoplankton = !is.na(k) && k != "Animalia",
+    bacterioplankton = a$domain %in% c("Bacteria", "Archaea") ||
+      k %in% c(bacteria_kingdoms, archaea_kingdoms, prokaryote_kingdoms),
     fish = identical(k, "Animalia") && identical(cls[["PHYLUM"]], "Chordata") &&
       !identical(cls[["CLASS"]], "Amphibia"),
     amphibian = identical(cls[["CLASS"]], "Amphibia"),

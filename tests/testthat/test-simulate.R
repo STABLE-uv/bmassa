@@ -295,3 +295,85 @@ test_that("summarize_biomass() needs the result of estimate_biomass()", {
   expect_error(summarize_biomass(data.frame(site = "s1", biomass = 1)),
                class = "bmassa_error_input")
 })
+
+# simulate() with several currencies: joint draws (version 0.7.0) -----------------
+
+test_that("joint draws keep the distribution of each currency and stack the rows", {
+  cur <- c("wet_mass", "dry_mass", "carbon")
+  joint <- suppressWarnings(simulate(est_h, nsim = 20000, seed = 21, currency = cur,
+                                     unit = c("g", "mg", "mg")))
+  n <- nrow(est_h$estimates)
+  expect_equal(dim(joint$ind_mass), c(3L * n, 20000L))
+  expect_identical(joint$rows$estimate_row, rep(seq_len(n), 3L))
+  for (j in seq_along(cur)) {
+    k <- (j - 1L) * n + seq_len(n)
+    expect_true(all(joint$rows$currency[k][!is.na(joint$ind_mass[k, 1])] == cur[j]))
+  }
+  expect_identical(joint$settings$currency, cur)
+  expect_identical(joint$settings$unit, c("g", "mg", "mg"))
+  expect_output(print(joint), "joint draws of the mean individual mass of 40 rows in 3 currencies")
+  for (j in seq_along(cur)) {
+    cj <- suppressWarnings(convert_currency(est_h, to = cur[j], unit = c("g", "mg", "mg")[j]))
+    e <- cj$estimates
+    ok <- which(!is.na(e$ind_mean))
+    m <- joint$ind_mass[(j - 1L) * n + ok, , drop = FALSE]
+    expect_identical(is.na(joint$ind_mass[(j - 1L) * n + seq_len(n), 1]), is.na(e$ind_mean))
+    tau2 <- 2 * log(e$ind_mean[ok] / e$ind_median[ok])
+    expect_equal(apply(log(m), 1, stats::var), tau2, tolerance = 0.05)
+    expect_true(all(abs(log(apply(m, 1, stats::median) / e$ind_median[ok])) < 0.05))
+    expect_identical(joint$rows$unit[(j - 1L) * n + ok], e$unit[ok])
+  }
+  d <- as.data.frame(joint, draws = 1:2)
+  expect_equal(nrow(d), 2L * 3L * n)
+  expect_identical(d$estimate_row, rep(joint$rows$estimate_row, 2L))
+  expect_identical(d$currency[d$draw == 1L], joint$rows$currency)
+})
+
+test_that("joint draws share the masses and the factors that the currencies have in common", {
+  cur <- c("wet_mass", "dry_mass", "carbon", "nitrogen")
+  joint <- suppressWarnings(simulate(est_h, nsim = 20000, seed = 22, currency = cur))
+  n <- nrow(est_h$estimates)
+  lm <- function(j) log(joint$ind_mass[(j - 1L) * n + seq_len(n), , drop = FALSE])
+  conv <- lapply(cur, function(cu) suppressWarnings(convert_currency(est_h, to = cu)))
+  plan <- lapply(cur, function(cu) {
+    native <- est_h$native
+    plan_conversions(native, est_h$simulation, est_h$reference, cu, NULL, "mg")
+  })
+  dom <- est_h$estimates$domain
+  # Invertebrates, estimated in dry mass: carbon over wet mass varies only with
+  # the two factors, wet to dry mass (inverse) and dry mass to carbon.
+  inv <- which(dom == "invertebrate" & !is.na(conv[[1]]$estimates$ind_mean) &
+                 !is.na(conv[[3]]$estimates$ind_mean) & conv[[2]]$estimates$currency %in% "dry_mass" &
+                 is.na(conv[[2]]$estimates$converted_from))
+  expect_gt(length(inv), 0L)
+  r <- lm(3)[inv, , drop = FALSE] - lm(1)[inv, , drop = FALSE]
+  expect_equal(apply(r, 1, stats::var), plan[[1]]$v_add[inv] + plan[[3]]$v_add[inv], tolerance = 0.06)
+  # Fish, estimated in wet mass: carbon and nitrogen share the wet to dry mass
+  # factor, which cancels in their ratio.
+  fish <- which(dom == "fish" & !is.na(conv[[3]]$estimates$ind_mean) & !is.na(conv[[4]]$estimates$ind_mean))
+  expect_gt(length(fish), 0L)
+  r <- lm(3)[fish, , drop = FALSE] - lm(4)[fish, , drop = FALSE]
+  v_expected <- plan[[3]]$v_add[fish] + plan[[4]]$v_add[fish] - 2 * plan[[2]]$v_add[fish]
+  expect_equal(apply(r, 1, stats::var), v_expected, tolerance = 0.06)
+  # The same draw of a row is correlated across currencies.
+  both <- which(!is.na(lm(1)[, 1]) & !is.na(lm(3)[, 1]))
+  rho <- vapply(both, function(i) stats::cor(lm(1)[i, ], lm(3)[i, ]), numeric(1))
+  expect_gt(stats::median(rho), 0.8)
+})
+
+test_that("simulate() checks the currencies and units of joint draws", {
+  cls <- "bmassa_error_input"
+  expect_error(simulate(est_h, nsim = 5, currency = "mass"), class = cls)
+  expect_error(simulate(est_h, nsim = 5, currency = c("carbon", "carbon")), class = cls)
+  expect_error(simulate(est_h, nsim = 5, currency = character(0)), class = cls)
+  expect_error(simulate(est_h, nsim = 5, unit = "mg"), class = cls)
+  expect_error(simulate(est_h, nsim = 5, currency = c("carbon", "energy"), unit = "mg"), class = cls)
+  expect_error(simulate(est_h, nsim = 5, currency = c("carbon", "energy"), unit = c("mg", "mg")),
+               class = cls)
+  ab_r <- ab_h
+  ab_r$estimate_row <- 1
+  est_r <- suppressWarnings(estimate_biomass(ab_r, ex$taxa, ex$lengths, bias_correction = "lognormal"))
+  expect_error(simulate(est_r, nsim = 5), "estimate_row", class = cls)
+  expect_warning(simulate(est_h, nsim = 5, seed = 1, currency = c("carbon", "nitrogen")),
+                 class = "bmassa_warning_not_estimable")
+})

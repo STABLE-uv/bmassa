@@ -10,7 +10,10 @@
 #               lengths of tadpoles (version 0.6.0), its length type, the
 #               coefficient of variation of the lengths within a population
 #               (for the correction of the mean mass) and the length-mass
-#               model its lengths go to
+#               model its lengths go to; from version 0.7.0 also the typical
+#               cell volume of bacterioplankton, a model without taxonomy
+#               with one root node and the variances between sources and
+#               between samples (from plankton_models below)
 #   lwr_types   one row per length-mass model and length type: centre of the
 #               log lengths, range of lengths, and the typical residual
 #               standard deviation (ln) of the equations fitted from
@@ -36,13 +39,21 @@
 #   carbon_equations
 #               the carbon-volume equations of Menden-Deuer and Lessard
 #               (2000, Table 4) for phytoplankton cells
+#   plankton_models
+#               from version 0.7.0, the models of plankton without taxonomy,
+#               one row per group and model: freshwater bacterioplankton
+#               (prokaryotes.R: typical cell volume, carbon per cell from the
+#               cell volume, and molar C:N and C:P) and phytoplankton (seston.R:
+#               molar C:N and C:P of lake seston), with their fixed effects,
+#               covariances and standard deviations between sources and
+#               within them
 #   sources     the source registry: citation, DOI and licence (the package
 #               holds only parameters fitted to the data of the sources or
 #               published in them)
-#   info        versions: COL release, date of the fits, lme4
+#   info        versions: COL release, dates of the fits, lme4
 # Every node also gets the identifier of its name and rank in the COL XR
 # (`col_id`), from the classifications cached by taxonomy_colxr.R.
-# Run after fit_models.R and fit_conversions.R:
+# Run after fit_models.R, fit_conversions.R, prokaryotes.R and seston.R:
 #   Rscript data-raw/model_tables.R  (package usethis)
 
 Sys.setenv(BMASSA_FIT_ONLY_FUNCTIONS = "true")
@@ -254,6 +265,45 @@ carbon_equations$source_id <- "mdl2000"
 rownames(carbon_equations) <- NULL
 stopifnot(nrow(carbon_equations) == 2L, !anyNA(carbon_equations$log10_a))
 
+# Plankton models without taxonomy (version 0.7.0): bacterioplankton
+# (prokaryotes.R) and the C:N and C:P of lake seston for phytoplankton (seston.R).
+plankton_models <- rbind(cbind(group = "bacterioplankton", rd("prokaryote_models.csv")),
+                         cbind(group = "phytoplankton", rd("seston_models.csv")))
+plankton_models$group <- as.character(plankton_models$group)
+stopifnot(identical(paste(plankton_models$group, plankton_models$model),
+                    c(paste("bacterioplankton", c("cell_volume", "carbon_volume", "c_to_n", "c_to_p")),
+                      paste("phytoplankton", c("c_to_n", "c_to_p")))),
+          all(is.finite(plankton_models$intercept)), all(is.finite(plankton_models$var_intercept)),
+          all(plankton_models$sd_source >= 0), all(plankton_models$sd_residual > 0))
+# The typical cell volume of bacterioplankton is also a model of the estimation
+# (version 0.7.0), "bacterioplankton_cell" (biovolume per cell, um3), without
+# taxonomic levels: one root node with the fixed intercept and its variance,
+# and the variances between sources and between samples within a source.
+bcv <- plankton_models[plankton_models$group == "bacterioplankton" &
+                         plankton_models$model == "cell_volume", ]
+stopifnot(nrow(bcv) == 1L, bcv$scale == "ln", bcv$y_unit == "um3")
+models <- rbind(models, data.frame(
+  model = "bacterioplankton_cell", domain = "bacterioplankton", kind = "typical",
+  count_unit = "cell", life_stage = NA_character_, currency = "biovolume", unit = "um3",
+  levels = "", length_type = NA_character_, length_cv = NA_real_, lwr_model = NA_character_,
+  stringsAsFactors = FALSE))
+bnode <- nodes[NA_integer_, , drop = FALSE]
+bnode$model <- "bacterioplankton_cell"
+bnode$level <- "root"
+bnode$node <- bnode$path <- "all"
+bnode$n_units <- bcv$n_values
+bnode$path_intercept <- bnode$effect <- bcv$intercept
+bnode$path_var <- bcv$var_intercept
+bnode$sources <- bcv$sources
+nodes <- rbind(nodes, bnode)
+rownames(nodes) <- NULL
+components <- rbind(components, data.frame(
+  model = "bacterioplankton_cell", level = c("source", "residual"), parameter = "intercept",
+  quantity = "variance", value = c(bcv$sd_source, bcv$sd_residual)^2,
+  sd_cor = c(bcv$sd_source, bcv$sd_residual), stringsAsFactors = FALSE))
+stopifnot(identical(names(components), c("model", "level", "parameter", "quantity", "value", "sd_cor")),
+          sum(nodes$model == "bacterioplankton_cell") == 1L, !anyNA(models$currency))
+
 # Length types: centre, range and residual standard deviation ----------------------------
 lt <- fixed[grepl("^i_", fixed$term), c("model", "term", "centre")]
 lt$length_type <- sub("^i_", "", lt$term)
@@ -287,7 +337,10 @@ stopifnot(all(is.finite(lwr_types$sigma_ind)))
 # carbon of phytoplankton). Also the sources of the models with shell that
 # model_data.R uses to convert the data of the mass models (from version
 # 0.6.0): the wet masses with shell of the molluscs of Hrycik et al. (2024)
-# and the dry masses with shell of the CADSES molluscs.
+# and the dry masses with shell of the CADSES molluscs. And the sources of the
+# plankton models (from version 0.7.0): those of bacterioplankton, Bratbak and
+# Dundas (1984) among them for the limit of the carbon per volume, and
+# Limno-STOICH for the seston.
 shell_models <- c("invertebrate wet_mass+shell_to_dry_mass", "invertebrate dry_mass+shell_to_afdm+shell",
                   "invertebrate afdm+shell_to_dry_mass", "invertebrate dry_mass+shell_to_dry_mass")
 conv_used <- rd("conversion_used.csv")
@@ -298,6 +351,7 @@ stopifnot(!anyNA(shell_src))
 used_src <- sort(unique(c(unlist(strsplit(nodes$sources[!is.na(nodes$sources)], ";")),
                           unlist(strsplit(conversion_nodes$sources[!is.na(conversion_nodes$sources)], ";")),
                           carbon_equations$source_id, shell_src, "cen2015", "usepa2016", "dumont1975",
+                          unlist(strsplit(plankton_models$sources, ";")),
                           "usepa1993", "platt1973")))
 sources <- src[src$source_id %in% used_src, c("source_id", "citation", "doi", "licence")]
 rownames(sources) <- NULL
@@ -307,11 +361,17 @@ fit_log <- readLines(file.path(out_dir, "model_fit_log.md"), encoding = "UTF-8")
 fitted_on <- regmatches(fit_log, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2}", fit_log))[1]
 conv_log <- readLines(file.path(out_dir, "conversion_fit_log.md"), encoding = "UTF-8")
 conversions_fitted_on <- regmatches(conv_log, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2}", conv_log))[1]
+fitted_date <- function(f) {
+  l <- readLines(file.path(out_dir, f), encoding = "UTF-8")
+  regmatches(l, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2}", l))[1]
+}
+plankton_fitted_on <- max(fitted_date("prokaryote_log.md"), fitted_date("seston_log.md"))
 info <- list(
   data_version = unname(read.dcf("DESCRIPTION", fields = "Version")[1, 1]),
   col_release = colv$dataset_alias[1], col_dataset_key = as.character(colv$clb_dataset_key[1]),
   col_index_built = colv$index_built[1], col_checked_on = colv$checked_on[1],
   fitted_on = fitted_on, conversions_fitted_on = conversions_fitted_on,
+  plankton_fitted_on = plankton_fitted_on,
   lme4 = as.character(utils::packageVersion("lme4")))
 stopifnot(!anyNA(unlist(info)))
 
@@ -326,8 +386,8 @@ ref_tables <- list(models = models, lwr_types = lwr_types, nodes = nodes,
                    components = components, fixed = fixed,
                    conversion_models = conversion_models, conversion_nodes = conversion_nodes,
                    conversion_components = cc, conversion_fixed = cf,
-                   carbon_equations = carbon_equations, colonial_genera = colonial_genera,
-                   sources = sources, info = info)
+                   carbon_equations = carbon_equations, plankton_models = plankton_models,
+                   colonial_genera = colonial_genera, sources = sources, info = info)
 usethis::use_data(ref_tables, internal = TRUE, overwrite = TRUE, compress = "xz")
 cat(sprintf("nodes with col_id: %d of %d (models), %d of %d (conversions)\n",
             sum(!is.na(nodes$col_id)), sum(nodes$level %in% levels_all),

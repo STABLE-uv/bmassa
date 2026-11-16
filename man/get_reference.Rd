@@ -11,14 +11,16 @@ A list of class \code{bmassa_reference} with these data frames (and a
 list):
 \itemize{
 \item \code{models}: one row per model, with \code{model}, \code{domain} (\code{"phytoplankton"},
-\code{"invertebrate"}, \code{"fish"}, \code{"amphibian"}, \code{"amphibian_larva"}
-(tadpoles)), \code{kind} (\code{"typical"}, masses without lengths, \code{"lwr"},
+\code{"bacterioplankton"}, \code{"invertebrate"}, \code{"fish"}, \code{"amphibian"},
+\code{"amphibian_larva"} (tadpoles)), \code{kind} (\code{"typical"}, masses without lengths, \code{"lwr"},
 length-mass relations, or \code{"typical_length"}, the typical total length
 of tadpoles, which \code{\link[=estimate_biomass]{estimate_biomass()}} uses for tadpoles without
 lengths), \code{count_unit}, \code{life_stage} (the stage of the data, if only
 one), \code{currency} (\code{"length"} for typical lengths), \code{unit} (\code{"um3"},
 \code{"mg"}, \code{"g"}, or \code{"mm"} for typical lengths), \code{levels} (taxonomic
-levels of the model, comma-separated, from the highest) and, for
+levels of the model, comma-separated, from the highest; empty for
+\code{"bacterioplankton_cell"}, the typical cell volume of bacterioplankton,
+whose only node is the root) and, for
 typical lengths, \code{length_type}, \code{length_cv} (the typical coefficient
 of variation of the lengths within a population, for the mean mass)
 and \code{lwr_model} (the length-mass model their lengths go to).
@@ -76,6 +78,20 @@ nodes of level \code{"habitat"} hold the habitat effects.
 \item \code{carbon_equations}: the carbon-volume equations of Menden-Deuer and
 Lessard (2000, Table 4) for diatoms and the other protists, with the
 95 \% confidence intervals of their coefficients.
+\item \code{plankton_models}: the models of plankton without taxonomy (version
+0.7.0), one row per \code{group} and \code{model}: for \code{"bacterioplankton"}
+(bacteria and archaea together), \code{"cell_volume"} (mean cell volume of
+whole assemblages, ln um3), \code{"carbon_volume"} (carbon per cell, log10
+fg, against the cell volume, log10 um3), \code{"c_to_n"} and \code{"c_to_p"}
+(molar ratios, ln); for \code{"phytoplankton"}, \code{"c_to_n"} and \code{"c_to_p"}
+(molar ratios of lake seston, ln). Columns: \code{scale} (\code{"ln"} or
+\code{"log10"}), \code{y_unit} and \code{x_unit}, \code{intercept} and \code{slope} with their
+variances and covariance (\code{var_intercept}, \code{var_slope},
+\code{cov_intercept_slope}), the standard deviations between sources
+(\code{sd_source}) and within them (\code{sd_residual}), \code{n_values},
+\code{n_sources}, the range of the data (\code{x_min}, \code{x_max}, \code{y_min},
+\code{y_max}), \code{singular} (\code{TRUE} when the deviation between sources was
+estimated as 0) and \code{sources}.
 \item \code{colonial_genera}: genera of phytoplankton that Kremer et al. (2014)
 found counted in colonies or filaments in their data sources; their
 natural units in the reference are often single cells or small groups,
@@ -83,7 +99,8 @@ which \code{\link[=estimate_biomass]{estimate_biomass()}} notes.
 \item \code{sources}: \code{source_id}, \code{citation}, \code{doi}, \code{licence}.
 \item \code{info}: versions (\code{data_version}, \code{col_release} of the Catalogue of
 Life eXtended Release used for the taxonomy, \code{fitted_on},
-\code{conversions_fitted_on}, and \code{lme4}, the version of \emph{lme4} used).
+\code{conversions_fitted_on}, \code{plankton_fitted_on}, and \code{lme4}, the version
+of \emph{lme4} used).
 }
 }
 \description{
@@ -94,13 +111,14 @@ the models of the conversion factors between currencies, and the sources of
 those data. Use it to inspect what a prediction rests on.
 }
 \details{
-The models were fitted outside the package (\code{data-raw/fit_models.R} and
-\code{data-raw/fit_conversions.R} in the source repository) with the R package
-\emph{lme4} (Bates et al. 2015) by REML: masses (or biovolumes) without lengths,
-and conversion factors, with nested random intercepts by taxonomic level,
-and length-mass relations with random intercepts and slopes by level within
-length type, from three points of each published or fitted equation inside
-its range of lengths. The estimate and variance of each path come from the
+The models were fitted outside the package (\code{data-raw/fit_models.R},
+\code{data-raw/fit_conversions.R}, \code{data-raw/prokaryotes.R} and
+\code{data-raw/seston.R} in the source repository) with the R package \emph{lme4} (Bates et al. 2015) by REML: masses
+(or biovolumes) without lengths, and conversion factors, with nested random
+intercepts by taxonomic level, length-mass relations with random intercepts
+and slopes by level within length type, from three points of each
+published or fitted equation inside its range of lengths, and the plankton
+models with a random intercept of the source. The estimate and variance of each path come from the
 joint conditional distribution of the fixed and random effects, so the
 effects of a node and of its ancestors are not treated as independent.
 Records identified above species have nodes of their own in the fit, which

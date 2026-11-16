@@ -140,9 +140,11 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
   }
   lwr <- sim$method %in% c("length", "typical_length")
   out <- matrix(sim$eta, nrow = n_draws, ncol = nrow(sim), byrow = TRUE)
-  # 1. Errors of the nodes, from the root down.
-  err <- draw_node_errors(unique(sim$node), nodes, n_draws)
-  for (u in unique(sim$node)) {
+  # 1. Errors of the nodes, from the root down (bacterioplankton with a cell
+  # volume of its own has no node and no error).
+  used <- unique(sim$node[!is.na(sim$node)])
+  err <- draw_node_errors(used, nodes, n_draws)
+  for (u in used) {
     cols <- which(sim$node == u)
     eu <- err[[as.character(u)]]
     out[, cols] <- out[, cols] + eu[, 1]
@@ -210,20 +212,24 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
       out[, cols] <- out[, cols] + stats::rnorm(n_draws, 0, sqrt(comp_value(m, l, "intercept")))
     }
   }
-  # 4. Populations.
+  # 4. Populations (in bacterioplankton, samples: one per row).
   pop <- if (population_effect == "shared") {
     paste(sim$model, sim$taxon_id, sim$stage_used, if (is.null(group)) "" else group[est],
           sep = "\u001f")
   } else {
     as.character(seq_len(nrow(sim)))
   }
+  ps <- per_sample_model(sim$model)
+  pop[ps] <- paste("sample", sim$row[ps], sep = "\u001f")
   for (p in unique(pop)) {
     cols <- which(pop == p)
     out[, cols] <- out[, cols] + stats::rnorm(n_draws, 0, sqrt(sim$v_population[cols[1]]))
   }
-  # 5. A new source or study, one per model.
+  # 5. A new source or study, one per model (not for the rows without
+  # variance between sources, such as bacterioplankton with a cell volume).
   for (m in unique(sim$model)) {
-    cols <- which(sim$model == m)
+    cols <- which(sim$model == m & sim$v_source > 0)
+    if (length(cols) == 0L) next
     out[, cols] <- out[, cols] + stats::rnorm(n_draws, 0, sqrt(sim$v_source[cols[1]]))
   }
   # 6. Currency conversion (convert_currency()): the linear map of the log mass
@@ -243,17 +249,36 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
 # The steps of an inverse conversion enter with the opposite sign. Conventions
 # with an uncertainty (amphibians) get the population error and, as the
 # source, the error of the mean of their studies; the other conventions and
-# the carbon equations add none.
+# the carbon equations of phytoplankton add none. The carbon allometry of
+# bacterioplankton (steps "allometry", version 0.7.0) adds the error of its
+# parameters, a new source and the deviation of each sample (row).
 add_conversion_errors <- function(out, x, est, cv, n_draws, population_effect, group = NULL) {
-  st <- cv$steps
-  keep <- which(st$row %in% est &
-                  (st$type == "factor" |
-                     (st$type == "convention" & (st$v_population > 0 | st$v_source > 0))))
-  if (length(keep) == 0L) {
-    return(out)
+  add_conversion_errors_joint(list(out), x, est, list(cv), n_draws, population_effect, group)[[1]]
+}
+
+# The same for several conversions of the same rows at once (version 0.7.0):
+# `outs` and `cvs` hold one matrix (draws by rows `est`, after the linear map)
+# and one plan per currency. Each error is drawn once and shared by all the
+# currencies whose conversions go through it: the node, missing level,
+# population, source and habitat of a conversion model are the same draws in
+# every currency that uses the model (for fish, the wet to dry mass factor of
+# their dry mass, carbon, nitrogen and phosphorus). With one currency the
+# draws are those of add_conversion_errors().
+add_conversion_errors_joint <- function(outs, x, est, cvs, n_draws, population_effect, group = NULL) {
+  pieces <- lapply(seq_along(cvs), function(j) {
+    st <- cvs[[j]]$steps
+    keep <- which(st$row %in% est &
+                    (st$type %in% c("factor", "allometry") |
+                       (st$type == "convention" & (st$v_population > 0 | st$v_source > 0))))
+    list(steps = st[keep, , drop = FALSE], keys = cvs[[j]]$missing_keys[keep],
+         target = rep(j, length(keep)))
+  })
+  target <- unlist(lapply(pieces, `[[`, "target"))
+  if (length(target) == 0L) {
+    return(outs)
   }
-  keys <- cv$missing_keys[keep]
-  st <- st[keep, , drop = FALSE]
+  st <- do.call(rbind, lapply(pieces, `[[`, "steps"))
+  keys <- unlist(lapply(pieces, `[[`, "keys"), recursive = FALSE)
   cn <- x$reference$conversion_nodes
   cc <- x$reference$conversion_components
   # One column of errors per step, added to the log mass of its row at the end.
@@ -274,6 +299,8 @@ add_conversion_errors <- function(out, x, est, cv, n_draws, population_effect, g
   } else {
     paste(st$model, st$row, sep = "\u001f")
   }
+  ps <- per_sample_model(st$model)
+  pop[ps] <- paste(st$model[ps], st$row[ps], sep = "\u001f")
   for (p in unique(pop)) {
     ks <- which(pop == p)
     e[, ks] <- e[, ks] + stats::rnorm(n_draws, 0, sqrt(st$v_population[ks[1]]))
@@ -283,9 +310,50 @@ add_conversion_errors <- function(out, x, est, cv, n_draws, population_effect, g
     e[, ks] <- e[, ks] + stats::rnorm(n_draws, 0, sqrt(st$v_source[ks[1]])) +
       stats::rnorm(n_draws, 0, sqrt(st$v_habitat[ks[1]]))
   }
+  # Parameters of the allometries (version 0.7.0: the carbon of bacterioplankton
+  # from its cell volume): one draw of the intercept and the slope per model,
+  # shared by its rows, which enter as ln10 a + b ln V at the log volume of
+  # each row.
+  al <- which(st$type == "allometry")
+  if (length(al)) {
+    pm <- x$reference$plankton_models
+    for (m in unique(st$model[al])) {
+      ks <- al[st$model[al] == m]
+      r <- pm[paste(pm$group, pm$model) == m, , drop = FALSE]
+      if (nrow(r) != 1L) abort_internal(sprintf("plankton model %s not found in the reference", m))
+      S <- matrix(c(r$var_intercept, r$cov_intercept_slope, r$cov_intercept_slope, r$var_slope), 2L)
+      d <- rmvnorm0(n_draws, S)
+      e[, ks] <- e[, ks] + log(10) * d[, 1] + d[, 2] %o% sim$eta[st$row[ks]]
+    }
+  }
   col <- match(st$row, est)
-  for (k in seq_len(nrow(st))) out[, col[k]] <- out[, col[k]] + st$sign[k] * e[, k]
-  out
+  for (k in seq_len(nrow(st))) {
+    j <- target[k]
+    outs[[j]][, col[k]] <- outs[[j]][, col[k]] + st$sign[k] * e[, k]
+  }
+  outs
+}
+
+# Joint draws of the log mass of the rows `est` in several currencies (version
+# 0.7.0): a list with one matrix (draws by rows) per plan of `cvs`. The mass of
+# each row in the currency of its model is drawn once, as in draw_log_mass(),
+# and then expressed in every currency, with the errors of the conversion
+# factors shared as in add_conversion_errors_joint().
+draw_log_mass_joint <- function(x, est, n_draws, population_effect, group = NULL, cvs) {
+  x$simulation$conversion <- NULL
+  ld <- draw_log_mass(x, est, n_draws, population_effect, group)
+  outs <- lapply(cvs, function(cv) {
+    ld * rep(cv$slope[est], each = n_draws) + rep(cv$shift[est], each = n_draws)
+  })
+  add_conversion_errors_joint(outs, x, est, cvs, n_draws, population_effect, group)
+}
+
+# Models whose variation between populations is that between the samples of
+# a data set (version 0.7.0: those of bacterioplankton, the deviation of the
+# assemblage of a sample from the mean of its source): drawn once per row,
+# whatever `population_effect`.
+per_sample_model <- function(model) {
+  !is.na(model) & startsWith(model, "bacterioplankton")
 }
 
 # For each key of missing levels (in the order of their first appearance), the
@@ -404,7 +472,12 @@ rmvnorm0 <- function(n, S) {
 #' of every taxon, such as the energy fluxes of a food web: compute the
 #' quantity of interest in each draw and summarise it over the draws, so that
 #' the correlations between rows (the same taxon in several sites, taxa
-#' estimated from the same family) are kept.
+#' estimated from the same family) are kept. With `currency`, it draws the
+#' same rows in several currencies at once (version 0.7.0): each draw has the
+#' same masses in all of them and the same conversion factors where their
+#' conversions share them, so that the ratio of two currencies in a draw (the
+#' carbon or the energy per gram of wet mass, for the composition of the nodes
+#' of a food web) carries the uncertainty of the factors.
 #'
 #' @param object Result of [estimate_biomass()] or [convert_currency()].
 #' @param nsim Number of draws (default 1000).
@@ -414,7 +487,8 @@ rmvnorm0 <- function(n, S) {
 #' @param population_effect How the variation between populations is shared:
 #'   `"shared"` (default; one draw per taxon and life stage for all its rows
 #'   or, with `population_by`, for its rows of each group) or `"independent"`
-#'   (one draw per row).
+#'   (one draw per row). Bacterioplankton takes one draw per row either way
+#'   (the variation between the samples of a data set).
 #' @param population_by `NULL` (default) or the names of columns of the
 #'   abundance table (they are kept in the result) whose values separate
 #'   populations, such as a habitat or a region: with
@@ -422,6 +496,13 @@ rmvnorm0 <- function(n, S) {
 #'   same values share their population, and those with different values have
 #'   independent ones. Not allowed with `"independent"`; the columns must not
 #'   have missing values.
+#' @param currency `NULL` (default: the currency of `object`) or the
+#'   currencies of joint draws, distinct values among `"wet_mass"`,
+#'   `"dry_mass"`, `"afdm"`, `"carbon"`, `"nitrogen"`, `"phosphorus"` and
+#'   `"energy"`, converted from the currency of the models of each row as
+#'   [convert_currency()] does (with the `habitat` of `object`).
+#' @param unit `NULL` (default: mg for masses and J for energy, as in
+#'   [convert_currency()]) or, with `currency`, one unit for each currency.
 #' @param ... Not used; an error if anything is given.
 #' @param x A `bmassa_simulation` object, from `simulate()`.
 #' @param row.names,optional Not used (for compatibility with
@@ -431,16 +512,20 @@ rmvnorm0 <- function(n, S) {
 #' @return `simulate()` returns an object of class `bmassa_simulation`, a list
 #'   with:
 #'   * `rows`: a data frame with one row per row of `object`, in the same
-#'     order: the columns of the abundance table and `broad_group`,
-#'     `scientific_name` (if given), `life_stage`, `sex`, `count_unit`,
-#'     `method`, `match_level`, `currency`,
+#'     order (with `currency`, one block of those rows per currency, in the
+#'     order of `currency`): `estimate_row` (the row of `object`, the key that
+#'     pairs the currencies of a row), the columns of the abundance table and
+#'     `broad_group`, `scientific_name` (if given), `life_stage`, `sex`,
+#'     `count_unit`, `method`, `match_level`, `currency`,
 #'     `unit`, `biomass_unit`, `ind_mean`, `biomass_mean`, `converted_from`
 #'     (after a conversion), `status` and `reason`.
-#'   * `ind_mass`: a numeric matrix with one row per row and one column per
-#'     draw: the mean individual mass of the population, in `unit`; `NA` for
-#'     rows without an estimate.
-#'   * `settings`: `nsim`, `seed`, `population_effect`, `population_by` and the
-#'     conversion, if any.
+#'   * `ind_mass`: a numeric matrix with one row per row of `rows` and one
+#'     column per draw: the mean individual mass of the population, in
+#'     `unit`; `NA` for rows without an estimate (or that cannot be converted
+#'     to that currency).
+#'   * `settings`: `nsim`, `seed`, `population_effect`, `population_by`, the
+#'     conversion of `object`, if any, and, with `currency`, the `currency`
+#'     and `unit` of the draws.
 #'
 #'   `as.data.frame()` returns the long table: one row per row and draw (draw
 #'   after draw, the rows in their order) with `draw`, the columns of `rows`
@@ -461,6 +546,22 @@ rmvnorm0 <- function(n, S) {
 #'
 #' Rows without an estimate get `NA` draws; rows with a mass and a missing
 #' abundance get simulated masses and `NA` biomasses.
+#'
+#' **Joint draws in several currencies.** With `currency`, the mass of each
+#' row in the currency of its model is drawn once, and each currency is that
+#' mass times its conversion factors in the same draw. A factor used by
+#' several currencies has the same error in all of them: the wet to dry mass
+#' factor of a fish enters its dry mass, carbon, nitrogen, phosphorus and
+#' energy alike, and the nodes, missing levels, populations, sources and
+#' habitats of each conversion model are drawn once per draw. The ratio of two
+#' currencies of a row in a draw is then the product of the factors that
+#' differ between them, and its spread over the draws is the uncertainty of
+#' those factors alone: for an invertebrate estimated in dry mass, carbon over
+#' wet mass is the dry mass to carbon factor times the inverse of the wet to
+#' dry mass factor, whatever its mass. Each currency alone has the
+#' distribution of [convert_currency()] in that currency. One warning reports
+#' the rows that cannot be converted to some currency (their draws are `NA`;
+#' `reason` says why).
 #'
 #' Biomasses in different units (`biomass_unit`) must not be added up. To add
 #' groups sampled per litre and per square metre, as in the nodes of a food
@@ -498,8 +599,23 @@ rmvnorm0 <- function(n, S) {
 #' # Totals of each draw by site and group.
 #' tot <- aggregate(biomass ~ draw + site + broad_group + biomass_unit, data = d, FUN = sum)
 #' head(tot)
+#'
+#' # Joint draws in wet mass (g) and carbon (mg): the carbon per gram of wet
+#' # mass of every row in every draw, with the uncertainty of the factors.
+#' joint <- simulate(est, nsim = 200, seed = 1, currency = c("wet_mass", "carbon"),
+#'                   unit = c("g", "mg"))
+#' j <- as.data.frame(joint)[, c("draw", "estimate_row", "taxon_id", "currency", "ind_mass")]
+#' j <- j[!is.na(j$ind_mass), ]  # rows that reach each currency
+#' w <- reshape(j, idvar = c("draw", "estimate_row", "taxon_id"), timevar = "currency",
+#'              direction = "wide")
+#' w$carbon_mg_per_g <- w$ind_mass.carbon / w$ind_mass.wet_mass
+#' # Median and 95 % interval of the content of each taxon over the draws.
+#' q <- aggregate(carbon_mg_per_g ~ taxon_id, data = w,
+#'                FUN = function(v) stats::quantile(v, c(0.025, 0.5, 0.975)))
+#' head(q)
 simulate.bmassa_estimate <- function(object, nsim = 1000, seed = NULL,
-                                     population_effect = "shared", population_by = NULL, ...) {
+                                     population_effect = "shared", population_by = NULL,
+                                     currency = NULL, unit = NULL, ...) {
   check_dots_empty(...)
   if (!is.numeric(nsim) || length(nsim) != 1L || is.na(nsim) || nsim < 1 ||
       nsim != round(nsim)) {
@@ -508,24 +624,103 @@ simulate.bmassa_estimate <- function(object, nsim = 1000, seed = NULL,
   }
   check_seed(seed)
   check_choice(population_effect, population_effect_levels)
-  e <- object$estimates
-  group <- population_groups(e, population_by, population_effect)
-  nsim <- as.integer(nsim)
-  drawn <- which(!is.na(e$ind_mean))
-  ind_mass <- matrix(NA_real_, nrow = nrow(e), ncol = nsim)
-  if (length(drawn)) {
-    ld <- if (is.null(seed)) {
-      draw_log_mass(object, drawn, nsim, population_effect, group)
-    } else {
-      withr::with_seed(seed, draw_log_mass(object, drawn, nsim, population_effect, group))
-    }
-    ind_mass[drawn, ] <- t(exp(ld))
+  units <- check_simulation_currency(currency, unit)
+  if ("estimate_row" %in% input_columns(object$estimates)) {
+    abort_input(paste("The abundance table has a column named 'estimate_row', which the",
+                      "simulation adds (the row of the estimate); rename it."))
   }
-  structure(list(rows = simulation_rows(e), ind_mass = ind_mass,
-                 settings = list(nsim = nsim, seed = seed, population_effect = population_effect,
-                                 population_by = population_by,
-                                 conversion = object$settings$conversion)),
+  nsim <- as.integer(nsim)
+  run <- function(f) if (is.null(seed)) f() else withr::with_seed(seed, f())
+  settings <- list(nsim = nsim, seed = seed, population_effect = population_effect,
+                   population_by = population_by, conversion = object$settings$conversion)
+  if (is.null(currency)) {
+    e <- object$estimates
+    group <- population_groups(e, population_by, population_effect)
+    drawn <- which(!is.na(e$ind_mean))
+    ind_mass <- matrix(NA_real_, nrow = nrow(e), ncol = nsim)
+    if (length(drawn)) {
+      ld <- run(function() draw_log_mass(object, drawn, nsim, population_effect, group))
+      ind_mass[drawn, ] <- t(exp(ld))
+    }
+    rows <- data.frame(estimate_row = seq_len(nrow(e)), simulation_rows(e), stringsAsFactors = FALSE)
+    return(structure(list(rows = rows, ind_mass = ind_mass, settings = settings),
+                     class = "bmassa_simulation"))
+  }
+  # Joint draws in several currencies (version 0.7.0): each row is drawn once in
+  # the currency of its model and expressed in every currency.
+  native <- if (is.null(object$native)) object$estimates else object$native
+  group <- population_groups(native, population_by, population_effect)
+  habitat <- object$settings$conversion$habitat
+  plans <- lapply(seq_along(currency), function(j) {
+    plan_conversions(native, object$simulation, object$reference, currency[j], habitat, units[j])
+  })
+  ests <- lapply(seq_along(currency), function(j) {
+    apply_conversions(native, plans[[j]], currency[j], object$settings$level)
+  })
+  cvs <- lapply(plans, `[`, c("steps", "missing_keys", "shift", "slope"))
+  n <- nrow(native)
+  drawn <- which(!is.na(native$ind_mean))
+  ind_mass <- matrix(NA_real_, nrow = n * length(currency), ncol = nsim)
+  if (length(drawn)) {
+    ld <- run(function() draw_log_mass_joint(object, drawn, nsim, population_effect, group, cvs))
+    for (j in seq_along(currency)) {
+      ok <- !is.na(ests[[j]]$ind_mean[drawn])
+      ind_mass[(j - 1L) * n + drawn[ok], ] <- t(exp(ld[[j]][, ok, drop = FALSE]))
+    }
+  }
+  rows <- do.call(rbind, lapply(ests, function(e) {
+    data.frame(estimate_row = seq_len(n), simulation_rows(e), stringsAsFactors = FALSE)
+  }))
+  rownames(rows) <- NULL
+  failed <- vapply(ests, function(e) sum(!is.na(native$ind_mean) & is.na(e$ind_mean)), integer(1))
+  if (any(failed > 0L)) {
+    warn_not_estimable(sprintf(paste(
+      "Rows of the estimate that cannot be converted have no draws in %s; see `reason` in",
+      "the `rows` of the result."),
+      format_items(sprintf("%s (%d rows)", currency[failed > 0L], failed[failed > 0L]), max = Inf)))
+  }
+  settings$currency <- currency
+  settings$unit <- unname(units)
+  structure(list(rows = rows, ind_mass = ind_mass, settings = settings),
             class = "bmassa_simulation")
+}
+
+# Currencies and units of joint draws: NULL, or distinct currencies with one
+# unit each (default: mg for masses, J for energy).
+check_simulation_currency <- function(currency, unit, call = sys.call(-1)) {
+  if (is.null(currency)) {
+    if (!is.null(unit)) {
+      abort_input("`unit` goes with `currency`: give the currencies of the draws too.", call = call)
+    }
+    return(NULL)
+  }
+  if (!is.character(currency) || length(currency) == 0L || anyNA(currency) ||
+      anyDuplicated(currency) > 0L) {
+    abort_input(sprintf("`currency` must be NULL or distinct currencies among %s, not %s.",
+                        format_items(quote_items(conversion_targets), max = Inf),
+                        describe_value(currency)), call = call)
+  }
+  bad <- setdiff(currency, conversion_targets)
+  if (length(bad) > 0L) {
+    abort_input(sprintf("`currency` must be among %s, not %s.",
+                        format_items(quote_items(conversion_targets), max = Inf),
+                        format_items(quote_items(bad))), call = call)
+  }
+  if (is.null(unit)) {
+    return(vapply(currency, default_unit, character(1), USE.NAMES = FALSE))
+  }
+  if (!is.character(unit) || length(unit) != length(currency) || anyNA(unit)) {
+    abort_input(sprintf("`unit` must be NULL or one unit for each currency (%d), not %s.",
+                        length(currency), describe_value(unit)), call = call)
+  }
+  for (j in seq_along(currency)) {
+    ok <- names(if (currency[j] == "energy") energy_unit_J else mass_unit_g)
+    if (!unit[j] %in% ok) {
+      abort_input(sprintf("The unit of %s must be one of %s, not '%s'.", currency[j],
+                          format_items(quote_items(ok), max = Inf), unit[j]), call = call)
+    }
+  }
+  unit
 }
 
 #' @rdname simulate.bmassa_estimate
@@ -565,12 +760,23 @@ print.bmassa_simulation <- function(x, ...) {
   r <- x$rows
   s <- x$settings
   has_mass <- !is.na(x$ind_mass[, 1L])
-  cat(sprintf("<bmassa_simulation> %d draws of the mean individual mass of %d rows (%d with a mass, %d with a biomass)\n",
-              s$nsim, nrow(r), sum(has_mass), sum(has_mass & !is.na(r$abundance))))
-  if (any(has_mass)) {
-    u <- unique(r[has_mass, c("currency", "unit")])
-    cat("Currencies: ", paste(sprintf("%s (%s)", u$currency, u$unit), collapse = ", "), "\n",
-        sep = "")
+  n_rows <- if (is.null(r$estimate_row)) nrow(r) else length(unique(r$estimate_row))
+  if (is.null(s$currency)) {
+    cat(sprintf("<bmassa_simulation> %d draws of the mean individual mass of %d rows (%d with a mass, %d with a biomass)\n",
+                s$nsim, nrow(r), sum(has_mass), sum(has_mass & !is.na(r$abundance))))
+    if (any(has_mass)) {
+      u <- unique(r[has_mass, c("currency", "unit")])
+      cat("Currencies: ", paste(sprintf("%s (%s)", u$currency, u$unit), collapse = ", "), "\n",
+          sep = "")
+    }
+  } else {
+    cat(sprintf("<bmassa_simulation> %d joint draws of the mean individual mass of %d rows in %d currencies\n",
+                s$nsim, n_rows, length(s$currency)))
+    for (j in seq_along(s$currency)) {
+      k <- (j - 1L) * n_rows + seq_len(n_rows)
+      cat(sprintf("  %-10s (%s): %d rows with a mass, %d with a biomass\n", s$currency[j], s$unit[j],
+                  sum(has_mass[k]), sum(has_mass[k] & !is.na(r$abundance[k]))))
+    }
   }
   pop <- if (s$population_effect == "independent") {
     "one per row"
@@ -579,6 +785,10 @@ print.bmassa_simulation <- function(x, ...) {
   } else {
     sprintf("one per taxon and stage within each value of %s",
             paste(sprintf("'%s'", s$population_by), collapse = " and "))
+  }
+  if (s$population_effect != "independent" && "broad_group" %in% names(r) &&
+      any(r$broad_group[has_mass] %in% "bacterioplankton")) {
+    pop <- paste0(pop, " (bacterioplankton: one per sample)")
   }
   cat("Populations: ", pop, "\n", sep = "")
   cat("as.data.frame() gives one row per row and draw; x$ind_mass holds the masses\n")

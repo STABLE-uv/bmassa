@@ -11,6 +11,8 @@
   seed = NULL,
   population_effect = "shared",
   population_by = NULL,
+  currency = NULL,
+  unit = NULL,
   ...
 )
 
@@ -28,7 +30,8 @@ is restored afterwards (\code{withr::with_seed()}).}
 \item{population_effect}{How the variation between populations is shared:
 \code{"shared"} (default; one draw per taxon and life stage for all its rows
 or, with \code{population_by}, for its rows of each group) or \code{"independent"}
-(one draw per row).}
+(one draw per row). Bacterioplankton takes one draw per row either way
+(the variation between the samples of a data set).}
 
 \item{population_by}{\code{NULL} (default) or the names of columns of the
 abundance table (they are kept in the result) whose values separate
@@ -37,6 +40,15 @@ populations, such as a habitat or a region: with
 same values share their population, and those with different values have
 independent ones. Not allowed with \code{"independent"}; the columns must not
 have missing values.}
+
+\item{currency}{\code{NULL} (default: the currency of \code{object}) or the
+currencies of joint draws, distinct values among \code{"wet_mass"},
+\code{"dry_mass"}, \code{"afdm"}, \code{"carbon"}, \code{"nitrogen"}, \code{"phosphorus"} and
+\code{"energy"}, converted from the currency of the models of each row as
+\code{\link[=convert_currency]{convert_currency()}} does (with the \code{habitat} of \code{object}).}
+
+\item{unit}{\code{NULL} (default: mg for masses and J for energy, as in
+\code{\link[=convert_currency]{convert_currency()}}) or, with \code{currency}, one unit for each currency.}
 
 \item{...}{Not used; an error if anything is given.}
 
@@ -52,16 +64,20 @@ have missing values.}
 with:
 \itemize{
 \item \code{rows}: a data frame with one row per row of \code{object}, in the same
-order: the columns of the abundance table and \code{broad_group},
-\code{scientific_name} (if given), \code{life_stage}, \code{sex}, \code{count_unit},
-\code{method}, \code{match_level}, \code{currency},
+order (with \code{currency}, one block of those rows per currency, in the
+order of \code{currency}): \code{estimate_row} (the row of \code{object}, the key that
+pairs the currencies of a row), the columns of the abundance table and
+\code{broad_group}, \code{scientific_name} (if given), \code{life_stage}, \code{sex},
+\code{count_unit}, \code{method}, \code{match_level}, \code{currency},
 \code{unit}, \code{biomass_unit}, \code{ind_mean}, \code{biomass_mean}, \code{converted_from}
 (after a conversion), \code{status} and \code{reason}.
-\item \code{ind_mass}: a numeric matrix with one row per row and one column per
-draw: the mean individual mass of the population, in \code{unit}; \code{NA} for
-rows without an estimate.
-\item \code{settings}: \code{nsim}, \code{seed}, \code{population_effect}, \code{population_by} and the
-conversion, if any.
+\item \code{ind_mass}: a numeric matrix with one row per row of \code{rows} and one
+column per draw: the mean individual mass of the population, in
+\code{unit}; \code{NA} for rows without an estimate (or that cannot be converted
+to that currency).
+\item \code{settings}: \code{nsim}, \code{seed}, \code{population_effect}, \code{population_by}, the
+conversion of \code{object}, if any, and, with \code{currency}, the \code{currency}
+and \code{unit} of the draws.
 }
 
 \code{as.data.frame()} returns the long table: one row per row and draw (draw
@@ -78,7 +94,12 @@ and its biomass, with the errors shared between rows as in the totals of
 of every taxon, such as the energy fluxes of a food web: compute the
 quantity of interest in each draw and summarise it over the draws, so that
 the correlations between rows (the same taxon in several sites, taxa
-estimated from the same family) are kept.
+estimated from the same family) are kept. With \code{currency}, it draws the
+same rows in several currencies at once (version 0.7.0): each draw has the
+same masses in all of them and the same conversion factors where their
+conversions share them, so that the ratio of two currencies in a draw (the
+carbon or the energy per gram of wet mass, for the composition of the nodes
+of a food web) carries the uncertainty of the factors.
 }
 \details{
 The draws of each row are lognormal with the median and the spread of its
@@ -93,6 +114,22 @@ quantiles of the sums of these biomasses.
 
 Rows without an estimate get \code{NA} draws; rows with a mass and a missing
 abundance get simulated masses and \code{NA} biomasses.
+
+\strong{Joint draws in several currencies.} With \code{currency}, the mass of each
+row in the currency of its model is drawn once, and each currency is that
+mass times its conversion factors in the same draw. A factor used by
+several currencies has the same error in all of them: the wet to dry mass
+factor of a fish enters its dry mass, carbon, nitrogen, phosphorus and
+energy alike, and the nodes, missing levels, populations, sources and
+habitats of each conversion model are drawn once per draw. The ratio of two
+currencies of a row in a draw is then the product of the factors that
+differ between them, and its spread over the draws is the uncertainty of
+those factors alone: for an invertebrate estimated in dry mass, carbon over
+wet mass is the dry mass to carbon factor times the inverse of the wet to
+dry mass factor, whatever its mass. Each currency alone has the
+distribution of \code{\link[=convert_currency]{convert_currency()}} in that currency. One warning reports
+the rows that cannot be converted to some currency (their draws are \code{NA};
+\code{reason} says why).
 
 Biomasses in different units (\code{biomass_unit}) must not be added up. To add
 groups sampled per litre and per square metre, as in the nodes of a food
@@ -131,6 +168,20 @@ head(d[, c("draw", "site", "taxon_id", "ind_mass", "biomass", "biomass_unit")])
 # Totals of each draw by site and group.
 tot <- aggregate(biomass ~ draw + site + broad_group + biomass_unit, data = d, FUN = sum)
 head(tot)
+
+# Joint draws in wet mass (g) and carbon (mg): the carbon per gram of wet
+# mass of every row in every draw, with the uncertainty of the factors.
+joint <- simulate(est, nsim = 200, seed = 1, currency = c("wet_mass", "carbon"),
+                  unit = c("g", "mg"))
+j <- as.data.frame(joint)[, c("draw", "estimate_row", "taxon_id", "currency", "ind_mass")]
+j <- j[!is.na(j$ind_mass), ]  # rows that reach each currency
+w <- reshape(j, idvar = c("draw", "estimate_row", "taxon_id"), timevar = "currency",
+             direction = "wide")
+w$carbon_mg_per_g <- w$ind_mass.carbon / w$ind_mass.wet_mass
+# Median and 95 \% interval of the content of each taxon over the draws.
+q <- aggregate(carbon_mg_per_g ~ taxon_id, data = w,
+               FUN = function(v) stats::quantile(v, c(0.025, 0.5, 0.975)))
+head(q)
 }
 \seealso{
 \code{\link[=summarize_biomass]{summarize_biomass()}} for totals with prediction intervals.

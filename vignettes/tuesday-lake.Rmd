@@ -191,6 +191,41 @@ the totals are narrower, relative to the estimate, than those of single taxa
 when the group has many taxa with independent errors (the phytoplankton), and
 as wide when one taxon makes the group (*Chaoborus*).
 
+## Cross-validation of the models
+
+Tuesday Lake has no bacterioplankton and tests only the masses without
+lengths. The models were also checked by cross-validation, predicting part of
+their own data from a fit without it (the scripts and the full tables are in
+`dev/validation/` of the source repository). For the masses, a new population
+of a species of the reference fell inside its 95 % interval 92 to 97 % of the
+time in every model with more than 20 records, and a new source 87 to 99 %
+of the time (`cross_validation.md`).
+
+The models of plankton without taxonomy (version 0.7.0) predict a new sample
+of a new data set: the typical cell volume of bacterioplankton, its carbon per
+cell from the cell volume, and the molar C:N and C:P of bacterioplankton and
+of lake seston (the nitrogen and phosphorus of phytoplankton). Each source was
+left out in turn, and its values predicted by the model fitted to the others
+(`plankton_cross_validation.md`):
+
+| Model | Values | Sources | Inside the 95 % interval | Factor of the 95 % interval |
+|---|---:|---:|---:|---:|
+| Bacterioplankton, cell volume | 124 | 23 | 95 % | 3.9 |
+| Bacterioplankton, carbon per cell | 44 | 6 | 80 % | 5.6 |
+| Bacterioplankton, C:N | 81 | 11 | 93 % | 1.9 |
+| Bacterioplankton, C:P | 35 | 6 | 91 % | 8.0 |
+| Lake seston, C:N | 2900 | 32 | 94 % | 2.2 |
+| Lake seston, C:P | 2502 | 23 | 97 % | 4.2 |
+
+The factor is the median of the number by which the median is divided and
+multiplied to get the interval. The cell volume and the ratios are close to
+the 95 % promised. The carbon per cell is not: its six sources differ by
+their methods, and the cells of one of them (Nagata 1986), predicted from the
+other five, hold about a quarter of the carbon predicted. The variation
+between data sets of the carbon of bacterioplankton is therefore poorly known,
+and its intervals are likely too narrow for a data set measured with methods
+unlike those of the sources.
+
 ## References
 
 - Cohen JE, Jonsson T, Carpenter SR (2003). Ecological community description
@@ -203,3 +238,6 @@ as wide when one taxon makes the group (*Chaoborus*).
 - Jonsson T, Cohen JE, Carpenter SR (2005). Food webs, body size, and
   species abundance in ecological community description. *Advances in
   Ecological Research* 36, 1-84.
+- Nagata T (1986). Carbon and nitrogen content of natural planktonic
+  bacteria. *Applied and Environmental Microbiology* 52, 28-32.
+  <https://doi.org/10.1128/aem.52.1.28-32.1986>

@@ -1,8 +1,22 @@
 # Biomass from the hierarchical reference models (version 0.2.0) ---------------
 
-broad_group_levels <- c("phytoplankton", "zooplankton", "macroinvertebrate", "fish", "amphibian")
-broad_group_domain <- c(phytoplankton = "phytoplankton", zooplankton = "invertebrate",
-                        macroinvertebrate = "invertebrate", fish = "fish", amphibian = "amphibian")
+broad_group_levels <- c("phytoplankton", "bacterioplankton", "zooplankton", "macroinvertebrate",
+                        "fish", "amphibian")
+broad_group_domain <- c(phytoplankton = "phytoplankton", bacterioplankton = "bacterioplankton",
+                        zooplankton = "invertebrate", macroinvertebrate = "invertebrate",
+                        fish = "fish", amphibian = "amphibian")
+# Prokaryotes of the bacterioplankton (version 0.7.0), by the kingdom of their
+# classification: the domains Bacteria and Archaea, which classifications
+# without the rank of domain give as the kingdom (standardize_taxa() too, for
+# a name of that rank), the kingdoms of the International Code of
+# Nomenclature of Prokaryotes (Goker and Oren 2024), which the COL XR uses,
+# and old names of all the prokaryotes. Cyanobacteria are phytoplankton.
+bacteria_kingdoms <- c("Bacteria", "Bacillati", "Fusobacteriati", "Pseudomonadati", "Thermotogati")
+archaea_kingdoms <- c("Archaea", "Methanobacteriati", "Nanobdellati", "Promethearchaeati",
+                      "Thermoproteati")
+prokaryote_kingdoms <- c("Monera", "Prokaryota", "Prokaryotae")
+cyanobacteria_phyla <- c("Cyanobacteriota", "Cyanobacteria", "Cyanophyta", "Cyanophycota",
+                         "Cyanoprokaryota")
 main_ranks <- c("kingdom", "phylum", "class", "order", "family", "genus", "species")
 length_unit_mm <- c(um = 0.001, mm = 1, cm = 10)
 length_type_levels <- c("body_length", "shell_length", "shell_height", "fork_length",
@@ -55,7 +69,9 @@ estimate_biomass_columns <- c(
 #' interval) and the biomass, from hierarchical models fitted to the
 #' reference data of the package: phytoplankton biovolume, dry mass of
 #' invertebrates (without shell in molluscs) and of tadpoles, and wet mass of
-#' fish and adult amphibians. With lengths of the taxon it uses the
+#' fish and adult amphibians; bacterioplankton (bacteria and archaea) takes
+#' the mean cell volume of its sample, if given, or a typical cell volume
+#' (version 0.7.0). With lengths of the taxon it uses the
 #' length-mass models; otherwise, the models of mass without lengths
 #' (tadpoles: the length-mass model at the typical length of their taxon). A
 #' taxon absent from the
@@ -82,12 +98,17 @@ estimate_biomass_columns <- c(
 #'     basis. To add up groups sampled differently, or to get the totals of a
 #'     site from the share of it that was sampled, put them on one basis
 #'     first with [convert_abundance()].
+#'   * `cell_volume_um3` (optional; numeric, > 0 or `NA`): for
+#'     bacterioplankton, the mean cell volume of the sample (um3), measured by
+#'     image analysis or sizing; `NA` in the other rows, and where it was not
+#'     measured (the typical cell volume is used).
 #'   Other columns (treatment, habitat...) are kept. The life stage, the sex
 #'   and the counting unit belong to the taxon unit, in `taxa`.
 #' @param taxa A data frame with one row per taxon unit (a taxon, or a taxon
 #'   in one life stage and sex): `taxon_id` (unique), `broad_group`
-#'   (`"phytoplankton"`, `"zooplankton"`, `"macroinvertebrate"`, `"fish"` or
-#'   `"amphibian"`) and the classification in the columns `kingdom`,
+#'   (`"phytoplankton"`, `"bacterioplankton"`, `"zooplankton"`,
+#'   `"macroinvertebrate"`, `"fish"` or `"amphibian"`) and the classification
+#'   in the columns `kingdom`,
 #'   `phylum`, `class`, `order`, `family`, `genus` and `species` (the full
 #'   binomial), `NA` below the rank identified, as returned by
 #'   [standardize_taxa()]. Optional columns:
@@ -98,8 +119,8 @@ estimate_biomass_columns <- c(
 #'     not stated.
 #'   * `sex`: `"female"` or `"male"` (adults); `NA` when not stated.
 #'   * `count_unit`: `"cell"` or `"natural_unit"` (colony or filament as
-#'     counted) for phytoplankton, where it is required; `"individual"` or
-#'     `NA` for animals.
+#'     counted) for phytoplankton, where it is required; `"cell"` or `NA`
+#'     for bacterioplankton; `"individual"` or `NA` for animals.
 #'   * `cells_per_unit` (>= 1): for phytoplankton counted in natural units,
 #'     the mean number of cells of a unit, where it was counted; the unit is
 #'     then estimated as that many cells (see Details). `NA` otherwise.
@@ -128,12 +149,12 @@ estimate_biomass_columns <- c(
 #' @param currency Currency of all the rows of the result: `"wet_mass"`
 #'   (default; the one that all the groups but tadpoles reach), `"dry_mass"`,
 #'   `"afdm"`, `"carbon"`, `"nitrogen"`, `"phosphorus"` or `"energy"`. Rows
-#'   that cannot be converted to it (phytoplankton to dry mass, AFDM,
-#'   nitrogen or phosphorus, adult amphibians to AFDM, carbon, nitrogen or
-#'   phosphorus, tadpoles to wet mass, AFDM or energy, rotifers to
-#'   phosphorus, phytoplankton counted in natural units without
-#'   `cells_per_unit` to carbon or energy) are not estimated, with the
-#'   reason.
+#'   that cannot be converted to it (phytoplankton to dry mass or AFDM,
+#'   adult amphibians to AFDM, carbon, nitrogen or phosphorus, tadpoles to
+#'   wet mass, AFDM or energy, rotifers to phosphorus, phytoplankton counted
+#'   in natural units without `cells_per_unit` to carbon, energy, nitrogen or
+#'   phosphorus, bacterioplankton to dry mass, AFDM or energy) are not
+#'   estimated, with the reason.
 #'   See [convert_currency()].
 #' @param unit `NULL` (default: mg for masses, J for energy) or the unit of
 #'   all the rows: `"pg"`, `"ng"`, `"ug"`, `"mg"` or `"g"` for masses;
@@ -162,10 +183,11 @@ estimate_biomass_columns <- c(
 #'   added (use `as.data.frame()` to get it):
 #'   * `broad_group`, `scientific_name` (if in `taxa`), `life_stage`, `sex`
 #'     and `count_unit` of the taxon unit, and `domain` (`"phytoplankton"`,
-#'     `"invertebrate"`, `"fish"`, `"amphibian"`).
-#'   * `method` (`"length"`, `"typical"`, or `"typical_length"` for tadpoles
-#'     without lengths, from the typical length of their taxon) and `model`
-#'     (see [get_reference()]).
+#'     `"bacterioplankton"`, `"invertebrate"`, `"fish"`, `"amphibian"`).
+#'   * `method` (`"length"`, `"typical"`, `"typical_length"` for tadpoles
+#'     without lengths, from the typical length of their taxon, or
+#'     `"cell_volume"` for bacterioplankton with the cell volume of its
+#'     sample) and `model` (see [get_reference()]).
 #'   * `stage_used`: stage group of the model of masses without lengths:
 #'     for insects `"larva"`, `"pupa"`, `"adult"`, or `"larva (assumed)"`
 #'     when the stage is not given; for copepods `"copepod_adult"`,
@@ -197,7 +219,11 @@ estimate_biomass_columns <- c(
 #'   * `biomass_mean`, `biomass_median`, `biomass_lower`, `biomass_upper`:
 #'     `abundance` times the above, in `biomass_unit` (`unit` per `per`).
 #'   * `level`, `interval` (`"prediction"`), `uncertainty` (components
-#'     included), `corrections` (`"jensen"`, `"lognormal"`).
+#'     included: `"parameter"`, `"taxonomic_imputation"`,
+#'     `"between_population"`, or `"between_sample"` in bacterioplankton,
+#'     `"between_source"` or `"between_study"`, `"typical_length"`,
+#'     `"conversion"`; `"none"` for a cell volume given, taken as known),
+#'     `corrections` (`"jensen"`, `"lognormal"`).
 #'   * `status` (`"estimated"` or `"not_estimated"`), `reason` (why not) and
 #'     `note` (assumptions and substitutions of an estimate).
 #'
@@ -284,6 +310,33 @@ estimate_biomass_columns <- c(
 #' mass (the default currency), AFDM or energy, only to carbon, nitrogen and
 #' phosphorus ([convert_currency()]).
 #'
+#' **Bacterioplankton.** Heterotrophic bacteria and archaea of freshwater
+#' plankton (version 0.7.0), counted together as cells (`broad_group =
+#' "bacterioplankton"`): the counts by epifluorescence microscopy or flow
+#' cytometry (DAPI, acridine orange, SYBR) do not separate them. Their models
+#' have no taxonomy. A row takes the mean cell volume of its sample when it is
+#' given (`cell_volume_um3` in `abundance`), taken as known (`method =
+#' "cell_volume"`, `uncertainty = "none"`); otherwise the typical cell volume
+#' of freshwater bacterioplankton (`method = "typical"`, `match_level =
+#' "root"`), from a model of 124 mean cell volumes of whole assemblages
+#' measured by epifluorescence microscopy in 23 sources, mostly of lakes and
+#' reservoirs, with a random intercept of the source: median 0.081 um3, and
+#' standard deviations (ln) of 0.58 between sources and 0.35 between the
+#' samples of a source, so that a new sample of a new data set falls, 95 % of
+#' the time, between 0.021 and 0.31 um3 (in cross-validation, with each
+#' source left out in turn, 95 % of its volumes fell inside their 95 %
+#' intervals; `dev/validation/plankton_cross_validation.md` in the source
+#' repository). In [summarize_biomass()] the
+#' uncertainty of the median and the deviation of a new source are shared by
+#' all the rows, and the deviation of a sample is that of each row. Volumes
+#' measured by image analysis were 0.72 times those sized by hand in these
+#' data (not in the model). Archaea counted apart and groups of bacteria (a
+#' phylum or genus counted by FISH) take the models of whole assemblages, an
+#' extrapolation noted in `note`; cyanobacteria are phytoplankton, and taxa of
+#' other kingdoms are not estimated. The biovolume goes to wet mass, carbon,
+#' nitrogen and phosphorus as in [convert_currency()]; there is no dry mass,
+#' AFDM or energy of bacterioplankton.
+#'
 #' **Fish without lengths.** The model of fish without lengths is fitted to
 #' the mean wet mass of whole populations (all the sizes caught): species and
 #' site of an electrofishing survey of Iberian streams (Arranz et al. 2022),
@@ -318,8 +371,9 @@ estimate_biomass_columns <- c(
 #' (`length_mm`), with the uncertainty of the relation at that length; the
 #' node used is the lowest one whose relations cover all their lengths.
 #'
-#' **Currency.** The models give phytoplankton biovolume, dry mass of
-#' invertebrates and tadpoles, and wet mass of fish and adult amphibians;
+#' **Currency.** The models give phytoplankton and bacterioplankton
+#' biovolume, dry mass of invertebrates and tadpoles, and wet mass of fish and
+#' adult amphibians;
 #' every row is then
 #' converted to `currency` and `unit` as [convert_currency()] does, so that
 #' all the rows can be added up and compared. Biovolume goes to wet mass with
@@ -333,7 +387,10 @@ estimate_biomass_columns <- c(
 #' many there are. Amphibian juveniles, larvae of salamanders, newts and
 #' caecilians, and fish without lengths given a life stage or a sex, are not
 #' estimated: the reference has no masses for them. Tadpoles are not
-#' estimated in wet mass (see Tadpoles).
+#' estimated in wet mass (see Tadpoles). Cyanobacteria and taxa of kingdoms
+#' other than those of bacteria and archaea given as bacterioplankton are not
+#' estimated, nor bacterioplankton with lengths (it is estimated from its cell
+#' volume).
 #'
 #' @section Assumptions:
 #' The interval is for the mean individual mass of a population, not for one
@@ -417,7 +474,10 @@ estimate_biomass <- function(abundance, taxa, lengths = NULL, currency = "wet_ma
   lg <- bind_length_groups(group_lengths(taxa_length_rows(tx), "taxa"),
                            group_lengths(ln, "lengths"))
   rows <- resolve_rows(ab, tx, lg)
-  if (any(!is.na(rows$length_mm)) || any(typical_length_rows(rows, tx))) {
+  # Lengths of bacterioplankton are not used (it is estimated from its cell
+  # volume), so they do not call for a back-transformation.
+  if (any(!is.na(rows$length_mm) & !rows$domain %in% "bacterioplankton") ||
+      any(typical_length_rows(rows, tx))) {
     if (missing(bias_correction)) {
       abort_input(paste(
         "`bias_correction` is required when lengths are used (also the typical lengths of",
@@ -552,12 +612,26 @@ check_taxa_table <- function(taxa, require_count_unit = TRUE, call = sys.call(-1
       "the reference has biovolumes per cell and per natural unit."), format_rows(bad)),
       rows = bad, call = call)
   }
-  bad <- which(!phyto & !is.na(tx$count_unit) & tx$count_unit != "individual")
+  # Bacterioplankton (version 0.7.0): cells, without life stage or sex.
+  bact <- tx$broad_group == "bacterioplankton"
+  bad <- which(bact & !is.na(tx$count_unit) & tx$count_unit != "cell")
+  if (length(bad) > 0L) {
+    abort_input(sprintf("Bacterioplankton taxa are counted in cells: `count_unit` \"cell\" or NA in `taxa` (%s).",
+                        format_rows(bad)), rows = bad, call = call)
+  }
+  bad <- which(bact & (!is.na(tx$life_stage) | !is.na(tx$sex)))
+  if (length(bad) > 0L) {
+    abort_input(sprintf("Bacterioplankton taxa have no `life_stage` or `sex`; give NA in `taxa` (%s).",
+                        format_rows(bad)), rows = bad, call = call)
+  }
+  animal <- !phyto & !bact
+  bad <- which(animal & !is.na(tx$count_unit) & tx$count_unit != "individual")
   if (length(bad) > 0L) {
     abort_input(sprintf("Animal taxa must have `count_unit` \"individual\" or NA in `taxa` (%s).",
                         format_rows(bad)), rows = bad, call = call)
   }
-  tx$count_unit[!phyto] <- "individual"
+  tx$count_unit[animal] <- "individual"
+  tx$count_unit[bact] <- "cell"
   # Cells per natural unit (colonies, filaments), when they were counted.
   if ("cells_per_unit" %in% names(tx)) {
     check_numeric_column(tx, "cells_per_unit", lower = 1, allow_na = TRUE, arg = "taxa",
@@ -651,6 +725,19 @@ check_abundance_table <- function(abundance, tx, call = sys.call(-1)) {
   }
   check_unique_rows(ab, intersect(c("site", "date", "taxon_id"), names(ab)), "abundance",
                     call = call)
+  # Mean cell volume of the bacterioplankton of a sample (version 0.7.0).
+  if ("cell_volume_um3" %in% names(ab)) {
+    check_numeric_column(ab, "cell_volume_um3", lower = 0, include_lower = FALSE,
+                         allow_na = TRUE, arg = "abundance", call = call)
+    ti <- match(as_text(ab$taxon_id), tx$taxon_id)
+    bad <- which(!is.na(ab$cell_volume_um3) & tx$broad_group[ti] != "bacterioplankton")
+    if (length(bad) > 0L) {
+      abort_input(sprintf(paste(
+        "Column 'cell_volume_um3' of `abundance` is the mean cell volume of bacterioplankton;",
+        "give NA in %s, which are not bacterioplankton."), format_rows(bad)),
+        rows = bad, call = call)
+    }
+  }
   ab
 }
 
@@ -926,7 +1013,12 @@ resolve_rows <- function(ab, tx, lg) {
   rows <- data.frame(row = seq_len(n), taxon_id = as_text(ab$taxon_id), ti = ti,
                      site = as_text(ab$site), domain = domain,
                      count_unit = tx$count_unit[ti], cells_per_unit = tx$cells_per_unit[ti],
-                     stage = unit_stage(tx$life_stage, tx$sex)[ti], stringsAsFactors = FALSE)
+                     stage = unit_stage(tx$life_stage, tx$sex)[ti],
+                     cell_volume = if ("cell_volume_um3" %in% names(ab)) {
+                       as.numeric(ab$cell_volume_um3)
+                     } else {
+                       rep(NA_real_, n)
+                     }, stringsAsFactors = FALSE)
   rows <- add_length_columns(rows)
   g <- lg$groups
   if (n == 0L || nrow(g) == 0L) {
@@ -968,6 +1060,38 @@ typical_length_rows <- function(rows, tx) {
     (rows$stage %in% "larva" | is.na(rows$stage))
 }
 
+# Kind of a taxon unit of bacterioplankton (version 0.7.0), from its
+# classification (`lin`, named by the main ranks): "assemblage" (bacteria, or
+# all the prokaryotes, counted together: the kingdom Bacteria, or an old name
+# of the prokaryotes, without lower ranks), "group" (a taxon of bacteria below
+# the domain, such as a phylum counted by FISH), "archaea", "cyanobacteria"
+# (phytoplankton) or "eukaryote" (any other kingdom).
+prokaryote_kind <- function(lin) {
+  k <- lin[["kingdom"]]
+  lower <- lin[setdiff(main_ranks, "kingdom")]
+  if (lin[["phylum"]] %in% cyanobacteria_phyla || lin[["class"]] %in% "Cyanophyceae") {
+    return("cyanobacteria")
+  }
+  if (k %in% archaea_kingdoms) return("archaea")
+  if (!is.na(k) && !k %in% c(bacteria_kingdoms, prokaryote_kingdoms)) return("eukaryote")
+  if (all(is.na(lower)) && k %in% c("Bacteria", prokaryote_kingdoms)) "assemblage" else "group"
+}
+
+# Note of an estimate of bacterioplankton that is an extrapolation of its
+# models, which are of whole assemblages, mostly of bacteria.
+prokaryote_note <- function(kind, lin) {
+  if (kind == "archaea") {
+    return(paste("archaea: the models of bacterioplankton are of bacteria and archaea counted",
+                 "together, mostly bacteria; extrapolated to archaea counted apart"))
+  }
+  if (kind == "group") {
+    r <- max(which(!is.na(lin)))
+    return(sprintf(paste("a group of bacteria (%s %s): the models of bacterioplankton are of",
+                         "whole assemblages; extrapolated to it"), main_ranks[r], lin[[r]]))
+  }
+  NA_character_
+}
+
 # Prediction ----------------------------------------------------------------------
 
 # Prediction for each row: model, node, linear predictor and variance parts.
@@ -977,9 +1101,9 @@ typical_length_rows <- function(rows, tx) {
 # copied (a survey repeats each taxon in many samples).
 predict_rows <- function(rows, tx, reference, bias_correction, extrapolate, ind = NULL) {
   if (is.null(rows$length_basis)) rows <- add_length_columns(rows)
-  cols <- intersect(c("ti", "domain", "count_unit", "cells_per_unit", "stage", "length_mm",
-                      "length_type", "length_cv", "length_basis", "length_n", "length_lo",
-                      "length_hi", "length_group"), names(rows))
+  cols <- intersect(c("ti", "domain", "count_unit", "cells_per_unit", "stage", "cell_volume",
+                      "length_mm", "length_type", "length_cv", "length_basis", "length_n",
+                      "length_lo", "length_hi", "length_group"), names(rows))
   key <- do.call(paste, c(unname(as.list(rows[cols])), sep = "\u001f"))
   first <- which(!duplicated(key))
   if (length(first) == nrow(rows)) {
@@ -1034,11 +1158,51 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
   lt_m[copepod & rows$stage %in% "nauplius" & lt_m %in% "body_length"] <- "nauplius_body_length"
   anuran <- tx$order[rows$ti] %in% "Anura"
   amphibian_adult_codes <- c("adult", "female", "female_ovigerous", "male")
+  vol <- if ("cell_volume" %in% names(rows)) rows$cell_volume else rep(NA_real_, n)
+  if (any(rows$domain %in% "bacterioplankton")) {
+    bact_root <- which(nodes$model == "bacterioplankton_cell" & nodes$level == "root")
+    if (length(bact_root) != 1L) abort_internal("root of model bacterioplankton_cell not found")
+  }
   # Model and stage of each row.
   for (i in seq_len(n)) {
     d <- rows$domain[i]
     st <- rows$stage[i]
     has_len <- !is.na(rows$length_mm[i])
+    if (d == "bacterioplankton") {
+      # Bacterioplankton (version 0.7.0): the mean cell volume of the sample
+      # when given, taken as known; otherwise the typical cell volume of
+      # freshwater bacterioplankton, the root of a model without taxonomy.
+      pr$method[i] <- if (has_len) "length" else if (is.na(vol[i])) "typical" else "cell_volume"
+      lin_i <- unlist(tx[rows$ti[i], main_ranks])
+      kind <- prokaryote_kind(lin_i)
+      if (has_len) {
+        pr$reason[i] <- paste("bacterioplankton is estimated from the mean cell volume of the",
+                              "sample (cell_volume_um3 in abundance) or the typical cell volume,",
+                              "not from lengths")
+      } else if (kind == "cyanobacteria") {
+        pr$reason[i] <- paste("cyanobacteria are phytoplankton (give broad_group",
+                              "\"phytoplankton\"): the models of bacterioplankton are of",
+                              "heterotrophic bacteria and archaea")
+      } else if (kind == "eukaryote") {
+        pr$reason[i] <- sprintf(paste("the models of bacterioplankton are of bacteria and archaea,",
+                                      "not of the kingdom %s"), lin_i[["kingdom"]])
+      } else {
+        pr$model[i] <- "bacterioplankton_cell"
+        pr$note[i] <- prokaryote_note(kind, lin_i)
+        if (is.na(vol[i])) {
+          pr$node[i] <- bact_root
+        } else {
+          pr$eta[i] <- log(vol[i])
+          pr$v_param[i] <- pr$v_missing[i] <- pr$v_population[i] <- pr$v_source[i] <- 0
+          pr$uncertainty[i] <- "none"
+          pr$status[i] <- "estimated"
+          pr$note[i] <- append_note(pr$note[i], sprintf(
+            "mean cell volume of the sample given (%s um3), taken as known",
+            format(signif(vol[i], 3))))
+        }
+      }
+      next
+    }
     if (d == "amphibian" && !st %in% amphibian_adult_codes) {
       # Larvae, and amphibians without a stage that are not measured as adults
       # (by their snout-vent length), are tadpoles (version 0.6.0): from their
@@ -1178,10 +1342,12 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
          }))
   }
   typ_len <- vector("list", n)
-  # Matching, once per taxon, model, length type and method.
+  # Matching, once per taxon, model, length type and method (bacterioplankton
+  # has no taxonomy: its rows already have their node, or none).
   key <- paste(rows$ti, pr$model, lt_m, pr$method, sep = "\u001f")
-  for (u in unique(key[!is.na(pr$model)])) {
-    idx <- which(key == u & !is.na(pr$model))
+  to_match <- !is.na(pr$model) & !rows$domain %in% "bacterioplankton"
+  for (u in unique(key[to_match])) {
+    idx <- which(key == u & to_match)
     i <- idx[1]
     m <- pr$model[i]
     lv <- strsplit(models$levels[models$model == m], ",")[[1]]
@@ -1375,7 +1541,8 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
     has_src <- any(comps$model == m & comps$level %in% c("source", "study"))
     pr$uncertainty[i] <- paste(c("parameter", if (length(miss) || length(length_missing_keys[[i]]))
                                    "taxonomic_imputation",
-                                 "between_population",
+                                 if (rows$domain[i] %in% "bacterioplankton") "between_sample" else
+                                   "between_population",
                                  if (has_src) if (lwr) "between_study" else "between_source",
                                  if (typical) "typical_length"),
                                collapse = "; ")
@@ -1591,10 +1758,12 @@ print.bmassa_estimate <- function(x, ...) {
   e <- x$estimates
   ok <- e$status == "estimated"
   n_typ_len <- sum(ok & e$method %in% "typical_length")
-  cat(sprintf(paste("<bmassa_estimate> %d rows: %d estimated (%d from lengths, %s%d without",
+  n_vol <- sum(ok & e$method %in% "cell_volume")
+  cat(sprintf(paste("<bmassa_estimate> %d rows: %d estimated (%d from lengths, %s%s%d without",
                     "lengths), %d not estimated\n"),
               nrow(e), sum(ok), sum(ok & e$method %in% "length"),
               if (n_typ_len) sprintf("%d from typical lengths, ", n_typ_len) else "",
+              if (n_vol) sprintf("%d from cell volumes, ", n_vol) else "",
               sum(ok & e$method %in% "typical"), sum(!ok)))
   if (any(ok)) {
     tab <- table(factor(e$match_level[ok], levels = c(rev(main_ranks), "root")))

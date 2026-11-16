@@ -8,8 +8,8 @@ standardize_taxa(taxa, quiet = FALSE)
 }
 \arguments{
 \item{taxa}{A data frame with one row per taxon: \code{taxon_id} (unique),
-\code{broad_group} (\code{"phytoplankton"}, \code{"zooplankton"}, \code{"macroinvertebrate"},
-\code{"fish"} or \code{"amphibian"}) and \code{scientific_name} (the name as
+\code{broad_group} (\code{"phytoplankton"}, \code{"bacterioplankton"}, \code{"zooplankton"},
+\code{"macroinvertebrate"}, \code{"fish"} or \code{"amphibian"}) and \code{scientific_name} (the name as
 identified: a species, a genus, \code{"Genus sp."}, a family...). Optional
 columns \code{kingdom}, \code{phylum}, \code{class}, \code{order} and \code{family} are sent as
 hints that tell homonyms apart. Other columns are kept.}
@@ -23,7 +23,11 @@ unchanged and these columns set (replacing columns of the same name):
 \itemize{
 \item \code{kingdom}, \code{phylum}, \code{class}, \code{order}, \code{family}, \code{genus}, \code{species}:
 the classification of the accepted taxon in the COL XR, \code{NA} below its
-rank; for names not found, the values given in \code{taxa} (if any).
+rank; for names not found, the values given in \code{taxa} (if any). The
+domains of prokaryotes, \code{"Bacteria"} and \code{"Archaea"}, a rank above the
+kingdom in the COL XR, are given as the kingdom of a name of that rank
+(the counts of all the bacteria of a sample); the taxa below them have
+the kingdoms of the COL XR (\emph{Pseudomonadati}, \emph{Bacillati}...).
 \item \code{col_id}, \code{col_name}, \code{col_rank}: identifier, accepted name and rank of
 the taxon in the COL XR.
 \item \code{col_status}: status of the name given, e.g. \code{"accepted"} or
@@ -54,7 +58,7 @@ spp." and names with "cf." or "aff." are looked up as the genus: the
 identification is uncertain beyond it. The broad group gives hints
 (Animalia for animals; Chordata for fish and amphibians; Amphibia for
 amphibians) and the answer must agree with it (phytoplankton outside
-Animalia). Among homonyms, the taxa expected in the broad group come first:
+Animalia, bacterioplankton among the bacteria and archaea). Among homonyms, the taxa expected in the broad group come first:
 in the zooplankton, rotifers, branchiopods, copepods and ostracods, then
 other arthropods (the cladoceran \emph{Latona}, not the bivalve); in the
 macroinvertebrates, the phyla of freshwater invertebrates. The other taxa

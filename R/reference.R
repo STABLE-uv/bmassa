@@ -11,14 +11,16 @@
 #' @return A list of class `bmassa_reference` with these data frames (and a
 #'   list):
 #'   * `models`: one row per model, with `model`, `domain` (`"phytoplankton"`,
-#'     `"invertebrate"`, `"fish"`, `"amphibian"`, `"amphibian_larva"`
-#'     (tadpoles)), `kind` (`"typical"`, masses without lengths, `"lwr"`,
+#'     `"bacterioplankton"`, `"invertebrate"`, `"fish"`, `"amphibian"`,
+#'     `"amphibian_larva"` (tadpoles)), `kind` (`"typical"`, masses without lengths, `"lwr"`,
 #'     length-mass relations, or `"typical_length"`, the typical total length
 #'     of tadpoles, which [estimate_biomass()] uses for tadpoles without
 #'     lengths), `count_unit`, `life_stage` (the stage of the data, if only
 #'     one), `currency` (`"length"` for typical lengths), `unit` (`"um3"`,
 #'     `"mg"`, `"g"`, or `"mm"` for typical lengths), `levels` (taxonomic
-#'     levels of the model, comma-separated, from the highest) and, for
+#'     levels of the model, comma-separated, from the highest; empty for
+#'     `"bacterioplankton_cell"`, the typical cell volume of bacterioplankton,
+#'     whose only node is the root) and, for
 #'     typical lengths, `length_type`, `length_cv` (the typical coefficient
 #'     of variation of the lengths within a population, for the mean mass)
 #'     and `lwr_model` (the length-mass model their lengths go to).
@@ -76,6 +78,20 @@
 #'   * `carbon_equations`: the carbon-volume equations of Menden-Deuer and
 #'     Lessard (2000, Table 4) for diatoms and the other protists, with the
 #'     95 % confidence intervals of their coefficients.
+#'   * `plankton_models`: the models of plankton without taxonomy (version
+#'     0.7.0), one row per `group` and `model`: for `"bacterioplankton"`
+#'     (bacteria and archaea together), `"cell_volume"` (mean cell volume of
+#'     whole assemblages, ln um3), `"carbon_volume"` (carbon per cell, log10
+#'     fg, against the cell volume, log10 um3), `"c_to_n"` and `"c_to_p"`
+#'     (molar ratios, ln); for `"phytoplankton"`, `"c_to_n"` and `"c_to_p"`
+#'     (molar ratios of lake seston, ln). Columns: `scale` (`"ln"` or
+#'     `"log10"`), `y_unit` and `x_unit`, `intercept` and `slope` with their
+#'     variances and covariance (`var_intercept`, `var_slope`,
+#'     `cov_intercept_slope`), the standard deviations between sources
+#'     (`sd_source`) and within them (`sd_residual`), `n_values`,
+#'     `n_sources`, the range of the data (`x_min`, `x_max`, `y_min`,
+#'     `y_max`), `singular` (`TRUE` when the deviation between sources was
+#'     estimated as 0) and `sources`.
 #'   * `colonial_genera`: genera of phytoplankton that Kremer et al. (2014)
 #'     found counted in colonies or filaments in their data sources; their
 #'     natural units in the reference are often single cells or small groups,
@@ -83,16 +99,18 @@
 #'   * `sources`: `source_id`, `citation`, `doi`, `licence`.
 #'   * `info`: versions (`data_version`, `col_release` of the Catalogue of
 #'     Life eXtended Release used for the taxonomy, `fitted_on`,
-#'     `conversions_fitted_on`, and `lme4`, the version of *lme4* used).
+#'     `conversions_fitted_on`, `plankton_fitted_on`, and `lme4`, the version
+#'     of *lme4* used).
 #'
 #' @details
-#' The models were fitted outside the package (`data-raw/fit_models.R` and
-#' `data-raw/fit_conversions.R` in the source repository) with the R package
-#' *lme4* (Bates et al. 2015) by REML: masses (or biovolumes) without lengths,
-#' and conversion factors, with nested random intercepts by taxonomic level,
-#' and length-mass relations with random intercepts and slopes by level within
-#' length type, from three points of each published or fitted equation inside
-#' its range of lengths. The estimate and variance of each path come from the
+#' The models were fitted outside the package (`data-raw/fit_models.R`,
+#' `data-raw/fit_conversions.R`, `data-raw/prokaryotes.R` and
+#' `data-raw/seston.R` in the source repository) with the R package *lme4* (Bates et al. 2015) by REML: masses
+#' (or biovolumes) without lengths, and conversion factors, with nested random
+#' intercepts by taxonomic level, length-mass relations with random intercepts
+#' and slopes by level within length type, from three points of each
+#' published or fitted equation inside its range of lengths, and the plankton
+#' models with a random intercept of the source. The estimate and variance of each path come from the
 #' joint conditional distribution of the fixed and random effects, so the
 #' effects of a node and of its ancestors are not treated as independent.
 #' Records identified above species have nodes of their own in the fit, which
@@ -135,6 +153,12 @@ print.bmassa_reference <- function(x, ...) {
                   paste(sort(unique(unlist(strsplit(nm$sources, ";")))), collapse = ", ")))
     }
     cat("Carbon of phytoplankton cells: Menden-Deuer and Lessard (2000), diatoms and other protists\n")
+  }
+  pm <- x$plankton_models
+  if (!is.null(pm) && nrow(pm)) {
+    cat("Plankton models (fitted on ", x$info$plankton_fitted_on, "):\n", sep = "")
+    cat(sprintf("  %-34s %4d values, %2d sources\n", paste(pm$group, pm$model), pm$n_values,
+                pm$n_sources), sep = "")
   }
   invisible(x)
 }

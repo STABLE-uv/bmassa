@@ -9,8 +9,9 @@ check_coverage(taxa, lengths = NULL, level = 0.95, reference = get_reference())
 \arguments{
 \item{taxa}{A data frame with one row per taxon unit (a taxon, or a taxon
 in one life stage and sex): \code{taxon_id} (unique), \code{broad_group}
-(\code{"phytoplankton"}, \code{"zooplankton"}, \code{"macroinvertebrate"}, \code{"fish"} or
-\code{"amphibian"}) and the classification in the columns \code{kingdom},
+(\code{"phytoplankton"}, \code{"bacterioplankton"}, \code{"zooplankton"},
+\code{"macroinvertebrate"}, \code{"fish"} or \code{"amphibian"}) and the classification
+in the columns \code{kingdom},
 \code{phylum}, \code{class}, \code{order}, \code{family}, \code{genus} and \code{species} (the full
 binomial), \code{NA} below the rank identified, as returned by
 \code{\link[=standardize_taxa]{standardize_taxa()}}. Optional columns:
@@ -22,8 +23,8 @@ XR), used first to find it in the reference.
 not stated.
 \item \code{sex}: \code{"female"} or \code{"male"} (adults); \code{NA} when not stated.
 \item \code{count_unit}: \code{"cell"} or \code{"natural_unit"} (colony or filament as
-counted) for phytoplankton, where it is required; \code{"individual"} or
-\code{NA} for animals.
+counted) for phytoplankton, where it is required; \code{"cell"} or \code{NA}
+for bacterioplankton; \code{"individual"} or \code{NA} for animals.
 \item \code{cells_per_unit} (>= 1): for phytoplankton counted in natural units,
 the mean number of cells of a unit, where it was counted; the unit is
 then estimated as that many cells (see Details). \code{NA} otherwise.
@@ -89,8 +90,10 @@ amphibians without a stage as larvae (tadpoles, if they are frogs or toads,
 from the typical length of their taxon without lengths). The width does not
 depend on the back-transformation chosen in \code{\link[=estimate_biomass]{estimate_biomass()}}, which
 only shifts the estimate, and is that of the currency of the models
-(phytoplankton biovolume, dry mass of invertebrates and tadpoles, wet mass
-of fish and adult amphibians): a conversion to another currency widens it.
+(phytoplankton and bacterioplankton biovolume, dry mass of invertebrates
+and tadpoles, wet mass of fish and adult amphibians): a conversion to
+another currency widens it. Bacterioplankton, without a cell volume of its
+samples here, takes the typical cell volume (\code{match_level = "root"}).
 }
 \examples{
 cov <- check_coverage(example_survey$taxa, example_survey$lengths)

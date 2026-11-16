@@ -74,6 +74,19 @@ sim <- simulate(est_w, nsim = 1000, seed = 1, population_by = "habitat")
 sim
 d <- as.data.frame(sim, draws = 1:2)
 d[d$draw == 1, c("site", "taxon_id", "habitat", "ind_mass", "biomass", "biomass_unit")]
+# Several currencies drawn jointly (version 0.7.0): the conversion factors are
+# shared by the currencies of a draw, so the carbon per wet mass of each row
+# keeps their uncertainty (the composition of a node of a food web).
+joint <- simulate(est_w, nsim = 1000, seed = 1, population_by = "habitat",
+                  currency = c("wet_mass", "carbon"), unit = c("mg", "mg"))
+joint
+j <- as.data.frame(joint)[, c("draw", "estimate_row", "taxon_id", "currency", "ind_mass")]
+j <- j[!is.na(j$ind_mass), ]  # the rows that reach each currency
+w <- stats::reshape(j, idvar = c("draw", "estimate_row", "taxon_id"), timevar = "currency",
+                    direction = "wide")
+w$carbon_per_wet <- w$ind_mass.carbon / w$ind_mass.wet_mass
+stats::aggregate(carbon_per_wet ~ taxon_id, data = w,
+                 FUN = function(x) stats::quantile(x, c(0.025, 0.5, 0.975)))[1:4, ]
 
 # 7. Size structure of each sample and group: mean and median wet mass of the
 #    individuals and shares of individuals and biomass by mass class; the

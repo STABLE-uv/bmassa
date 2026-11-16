@@ -22,8 +22,9 @@ options(width = 100)
 <!-- badges: end -->
 
 *bmassa* estimates the mean individual mass and the biomass of aquatic
-taxa (phytoplankton, zooplankton, macroinvertebrates, fish and amphibians,
-adults and tadpoles) from abundance data, with prediction intervals. Hierarchical models fitted
+taxa (phytoplankton, bacterioplankton, zooplankton, macroinvertebrates, fish
+and amphibians, adults and tadpoles) from abundance data, with prediction
+intervals. Hierarchical models fitted
 to published compilations and data sets predict each taxon from its own
 reference data or, when it has none, from its closest relatives, and the
 interval widens with the substitution. All the estimates are in one
@@ -184,9 +185,9 @@ print(head(d[, c("draw", "site", "taxon_id", "habitat", "ind_mass", "biomass",
   masses, without assuming a distribution of lengths; with a mean length,
   its spread (`length_sd` or `length_cv`) corrects the mass of the mean
   length, smaller than the mean mass.
-- The models predict phytoplankton biovolume, the dry mass of invertebrates
-  and tadpoles and the wet mass of fish and adult amphibians; every row is
-  then converted to the
+- The models predict phytoplankton and bacterioplankton biovolume, the dry
+  mass of invertebrates and tadpoles and the wet mass of fish and adult
+  amphibians; every row is then converted to the
   currency asked for, with the conversion models (a row that cannot reach it
   is not estimated, with the reason).
 - The vignettes: `vignette("bmassa")` goes through the workflow and the
@@ -196,7 +197,17 @@ print(head(d[, c("draw", "site", "taxon_id", "habitat", "ind_mass", "biomass",
   experiment (Amador et al. 2024) to the effect of a fungicide on biomass,
   with a generalized linear mixed model. The cross-validation of the
   intervals is in the source repository
-  (`dev/validation/cross_validation.md`).
+  (`dev/validation/cross_validation.md` and, for the plankton models without
+  taxonomy, `dev/validation/plankton_cross_validation.md`).
+- Bacterioplankton (bacteria and archaea counted together as cells; version
+  0.7.0) takes the mean cell volume of its sample, if it was measured
+  (`cell_volume_um3` in the abundance table), or the typical cell volume of
+  freshwater bacterioplankton, and goes to wet mass, carbon, nitrogen and
+  phosphorus with models fitted to a compilation of published measurements.
+- `simulate()` draws several currencies jointly (version 0.7.0), with the
+  conversion factors shared by the currencies within each draw: ratios such
+  as the carbon per wet mass of a node, for the energy fluxes of a food web,
+  keep the uncertainty of the factors.
 
 ## Data sources
 
@@ -212,10 +223,12 @@ Network (NEON), a program sponsored by the U.S. National Science Foundation
 
 ## Status
 
-Version 0.6.1, not on CRAN. In cross-validation, the 95 %
+Version 0.7.0, not on CRAN. In cross-validation, the 95 %
 intervals cover 92-97 % of new populations of species in the reference and
 94-98 % of species left out (10 of the 14 length-mass equations of the 7
-species of tadpoles). Masses without lengths are much more uncertain
+species of tadpoles), and, with each source left out in turn, 91-97 % of the
+values of the plankton models without taxonomy, except the carbon per cell of
+bacterioplankton (80 %). Masses without lengths are much more uncertain
 (the median is divided and multiplied by a factor of about 7 to 40 for the
 95 % interval of a new population) than masses from lengths (a factor of 1.2
 to 3.3): measure lengths where possible.
@@ -261,10 +274,19 @@ to 3.3): measure lengths where possible.
   by electrofishing: populations of large adults (stocked fish, catches of
   fisheries) are underestimated, and orders absent from them take the mean
   of their class.
-- There is no dry mass, AFDM, nitrogen or phosphorus of phytoplankton, no
-  AFDM, carbon, nitrogen or phosphorus of adult amphibians, no wet mass,
-  AFDM or energy of tadpoles, no phosphorus of rotifers and no energy of
-  masses with shell: in those currencies, those rows are not estimated.
+- There is no dry mass or AFDM of phytoplankton or bacterioplankton, no
+  energy of bacterioplankton, no AFDM, carbon, nitrogen or phosphorus of
+  adult amphibians, no wet mass, AFDM or energy of tadpoles, no phosphorus
+  of rotifers and no energy of masses with shell: in those currencies, those
+  rows are not estimated. The nitrogen and phosphorus of phytoplankton come
+  from its carbon with the C:N and C:P of lake seston, which holds detritus
+  and bacteria too.
+- Bacterioplankton (version 0.7.0): its carbon per cell comes from 44
+  samples of 6 sources whose methods differ, and in cross-validation only
+  80 % of the values of a source left out fell inside their 95 % intervals;
+  its C:P comes from 35 samples of 6 sources, mostly cultures. Archaea
+  counted apart and groups of bacteria take the models of whole
+  assemblages.
 - Detritus, periphyton and macrophytes are outside the scope of the
   package.
 

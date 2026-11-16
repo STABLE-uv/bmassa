@@ -1,9 +1,10 @@
 #' *bmassa*: Biomass of Aquatic Taxa from Abundances and Body Sizes
 #'
 #' Estimates the mean individual mass and the biomass of aquatic taxa
-#' (phytoplankton, zooplankton, macroinvertebrates, fish and amphibians,
-#' adults and tadpoles) from abundance data, with prediction intervals, from
-#' hierarchical models fitted to the reference data of the package.
+#' (phytoplankton, bacterioplankton, zooplankton, macroinvertebrates, fish and
+#' amphibians, adults and tadpoles) from abundance data, with prediction
+#' intervals, from hierarchical models fitted to the reference data of the
+#' package.
 #'
 #' Workflow:
 #' * [standardize_taxa()]: classification and identifier of each taxon in the

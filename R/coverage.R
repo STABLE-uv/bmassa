@@ -34,8 +34,10 @@
 #' from the typical length of their taxon without lengths). The width does not
 #' depend on the back-transformation chosen in [estimate_biomass()], which
 #' only shifts the estimate, and is that of the currency of the models
-#' (phytoplankton biovolume, dry mass of invertebrates and tadpoles, wet mass
-#' of fish and adult amphibians): a conversion to another currency widens it.
+#' (phytoplankton and bacterioplankton biovolume, dry mass of invertebrates
+#' and tadpoles, wet mass of fish and adult amphibians): a conversion to
+#' another currency widens it. Bacterioplankton, without a cell volume of its
+#' samples here, takes the typical cell volume (`match_level = "root"`).
 #'
 #' @export
 #' @examples

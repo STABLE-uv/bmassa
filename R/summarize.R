@@ -23,6 +23,8 @@
 #'   for all its rows, as the sites of a study usually share populations and
 #'   season) or `"independent"` (one draw per row). The total of one site does
 #'   not change; sums over several sites and differences between sites do.
+#'   Bacterioplankton takes one draw per row either way: its variation is
+#'   that between the samples of a data set.
 #' @param population_by `NULL` (default) or the names of columns of the
 #'   abundance table (they are kept in the estimates) whose values separate
 #'   populations, such as a habitat or a region: with
@@ -62,7 +64,10 @@
 #' its variation between populations, with that of the mass) times the slope
 #' of the length-mass relation;
 #' and the deviation of a new source or study, once per model, since all the
-#' rows come from the same study. Two taxa
+#' rows come from the same study. In bacterioplankton (models without
+#' taxonomy) the uncertainty of the median and the deviation of a new source
+#' are shared by all its rows, and the deviation of a sample is drawn for
+#' each row; a cell volume given has no error. Two taxa
 #' estimated from the same family therefore have correlated errors, and the
 #' totals reflect it. Each draw of the mean individual mass is multiplied by
 #' the abundance and the draws are added up by group; `biomass_median` and the

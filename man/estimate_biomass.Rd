@@ -37,14 +37,19 @@ together per \code{"600 cm2"}, those in 10 L of filtered water per
 basis. To add up groups sampled differently, or to get the totals of a
 site from the share of it that was sampled, put them on one basis
 first with \code{\link[=convert_abundance]{convert_abundance()}}.
+\item \code{cell_volume_um3} (optional; numeric, > 0 or \code{NA}): for
+bacterioplankton, the mean cell volume of the sample (um3), measured by
+image analysis or sizing; \code{NA} in the other rows, and where it was not
+measured (the typical cell volume is used).
 Other columns (treatment, habitat...) are kept. The life stage, the sex
 and the counting unit belong to the taxon unit, in \code{taxa}.
 }}
 
 \item{taxa}{A data frame with one row per taxon unit (a taxon, or a taxon
 in one life stage and sex): \code{taxon_id} (unique), \code{broad_group}
-(\code{"phytoplankton"}, \code{"zooplankton"}, \code{"macroinvertebrate"}, \code{"fish"} or
-\code{"amphibian"}) and the classification in the columns \code{kingdom},
+(\code{"phytoplankton"}, \code{"bacterioplankton"}, \code{"zooplankton"},
+\code{"macroinvertebrate"}, \code{"fish"} or \code{"amphibian"}) and the classification
+in the columns \code{kingdom},
 \code{phylum}, \code{class}, \code{order}, \code{family}, \code{genus} and \code{species} (the full
 binomial), \code{NA} below the rank identified, as returned by
 \code{\link[=standardize_taxa]{standardize_taxa()}}. Optional columns:
@@ -56,8 +61,8 @@ XR), used first to find it in the reference.
 not stated.
 \item \code{sex}: \code{"female"} or \code{"male"} (adults); \code{NA} when not stated.
 \item \code{count_unit}: \code{"cell"} or \code{"natural_unit"} (colony or filament as
-counted) for phytoplankton, where it is required; \code{"individual"} or
-\code{NA} for animals.
+counted) for phytoplankton, where it is required; \code{"cell"} or \code{NA}
+for bacterioplankton; \code{"individual"} or \code{NA} for animals.
 \item \code{cells_per_unit} (>= 1): for phytoplankton counted in natural units,
 the mean number of cells of a unit, where it was counted; the unit is
 then estimated as that many cells (see Details). \code{NA} otherwise.
@@ -91,12 +96,12 @@ total length of tadpoles).
 \item{currency}{Currency of all the rows of the result: \code{"wet_mass"}
 (default; the one that all the groups but tadpoles reach), \code{"dry_mass"},
 \code{"afdm"}, \code{"carbon"}, \code{"nitrogen"}, \code{"phosphorus"} or \code{"energy"}. Rows
-that cannot be converted to it (phytoplankton to dry mass, AFDM,
-nitrogen or phosphorus, adult amphibians to AFDM, carbon, nitrogen or
-phosphorus, tadpoles to wet mass, AFDM or energy, rotifers to
-phosphorus, phytoplankton counted in natural units without
-\code{cells_per_unit} to carbon or energy) are not estimated, with the
-reason.
+that cannot be converted to it (phytoplankton to dry mass or AFDM,
+adult amphibians to AFDM, carbon, nitrogen or phosphorus, tadpoles to
+wet mass, AFDM or energy, rotifers to phosphorus, phytoplankton counted
+in natural units without \code{cells_per_unit} to carbon, energy, nitrogen or
+phosphorus, bacterioplankton to dry mass, AFDM or energy) are not
+estimated, with the reason.
 See \code{\link[=convert_currency]{convert_currency()}}.}
 
 \item{unit}{\code{NULL} (default: mg for masses, J for energy) or the unit of
@@ -133,10 +138,11 @@ added (use \code{as.data.frame()} to get it):
 \itemize{
 \item \code{broad_group}, \code{scientific_name} (if in \code{taxa}), \code{life_stage}, \code{sex}
 and \code{count_unit} of the taxon unit, and \code{domain} (\code{"phytoplankton"},
-\code{"invertebrate"}, \code{"fish"}, \code{"amphibian"}).
-\item \code{method} (\code{"length"}, \code{"typical"}, or \code{"typical_length"} for tadpoles
-without lengths, from the typical length of their taxon) and \code{model}
-(see \code{\link[=get_reference]{get_reference()}}).
+\code{"bacterioplankton"}, \code{"invertebrate"}, \code{"fish"}, \code{"amphibian"}).
+\item \code{method} (\code{"length"}, \code{"typical"}, \code{"typical_length"} for tadpoles
+without lengths, from the typical length of their taxon, or
+\code{"cell_volume"} for bacterioplankton with the cell volume of its
+sample) and \code{model} (see \code{\link[=get_reference]{get_reference()}}).
 \item \code{stage_used}: stage group of the model of masses without lengths:
 for insects \code{"larva"}, \code{"pupa"}, \code{"adult"}, or \code{"larva (assumed)"}
 when the stage is not given; for copepods \code{"copepod_adult"},
@@ -168,7 +174,11 @@ taxon, in \code{unit}.
 \item \code{biomass_mean}, \code{biomass_median}, \code{biomass_lower}, \code{biomass_upper}:
 \code{abundance} times the above, in \code{biomass_unit} (\code{unit} per \code{per}).
 \item \code{level}, \code{interval} (\code{"prediction"}), \code{uncertainty} (components
-included), \code{corrections} (\code{"jensen"}, \code{"lognormal"}).
+included: \code{"parameter"}, \code{"taxonomic_imputation"},
+\code{"between_population"}, or \code{"between_sample"} in bacterioplankton,
+\code{"between_source"} or \code{"between_study"}, \code{"typical_length"},
+\code{"conversion"}; \code{"none"} for a cell volume given, taken as known),
+\code{corrections} (\code{"jensen"}, \code{"lognormal"}).
 \item \code{status} (\code{"estimated"} or \code{"not_estimated"}), \code{reason} (why not) and
 \code{note} (assumptions and substitutions of an estimate).
 }
@@ -184,7 +194,9 @@ individual mass of a population of its taxon (mean, median and prediction
 interval) and the biomass, from hierarchical models fitted to the
 reference data of the package: phytoplankton biovolume, dry mass of
 invertebrates (without shell in molluscs) and of tadpoles, and wet mass of
-fish and adult amphibians. With lengths of the taxon it uses the
+fish and adult amphibians; bacterioplankton (bacteria and archaea) takes
+the mean cell volume of its sample, if given, or a typical cell volume
+(version 0.7.0). With lengths of the taxon it uses the
 length-mass models; otherwise, the models of mass without lengths
 (tadpoles: the length-mass model at the typical length of their taxon). A
 taxon absent from the
@@ -270,6 +282,30 @@ mass ratio of tadpoles in the reference, so they are not converted to wet
 mass (the default currency), AFDM or energy, only to carbon, nitrogen and
 phosphorus (\code{\link[=convert_currency]{convert_currency()}}).
 
+\strong{Bacterioplankton.} Heterotrophic bacteria and archaea of freshwater
+plankton (version 0.7.0), counted together as cells (\code{broad_group = "bacterioplankton"}): the counts by epifluorescence microscopy or flow
+cytometry (DAPI, acridine orange, SYBR) do not separate them. Their models
+have no taxonomy. A row takes the mean cell volume of its sample when it is
+given (\code{cell_volume_um3} in \code{abundance}), taken as known (\code{method = "cell_volume"}, \code{uncertainty = "none"}); otherwise the typical cell volume
+of freshwater bacterioplankton (\code{method = "typical"}, \code{match_level = "root"}), from a model of 124 mean cell volumes of whole assemblages
+measured by epifluorescence microscopy in 23 sources, mostly of lakes and
+reservoirs, with a random intercept of the source: median 0.081 um3, and
+standard deviations (ln) of 0.58 between sources and 0.35 between the
+samples of a source, so that a new sample of a new data set falls, 95 \% of
+the time, between 0.021 and 0.31 um3 (in cross-validation, with each
+source left out in turn, 95 \% of its volumes fell inside their 95 \%
+intervals; \code{dev/validation/plankton_cross_validation.md} in the source
+repository). In \code{\link[=summarize_biomass]{summarize_biomass()}} the
+uncertainty of the median and the deviation of a new source are shared by
+all the rows, and the deviation of a sample is that of each row. Volumes
+measured by image analysis were 0.72 times those sized by hand in these
+data (not in the model). Archaea counted apart and groups of bacteria (a
+phylum or genus counted by FISH) take the models of whole assemblages, an
+extrapolation noted in \code{note}; cyanobacteria are phytoplankton, and taxa of
+other kingdoms are not estimated. The biovolume goes to wet mass, carbon,
+nitrogen and phosphorus as in \code{\link[=convert_currency]{convert_currency()}}; there is no dry mass,
+AFDM or energy of bacterioplankton.
+
 \strong{Fish without lengths.} The model of fish without lengths is fitted to
 the mean wet mass of whole populations (all the sizes caught): species and
 site of an electrofishing survey of Iberian streams (Arranz et al. 2022),
@@ -304,8 +340,9 @@ relation is that at the length
 (\code{length_mm}), with the uncertainty of the relation at that length; the
 node used is the lowest one whose relations cover all their lengths.
 
-\strong{Currency.} The models give phytoplankton biovolume, dry mass of
-invertebrates and tadpoles, and wet mass of fish and adult amphibians;
+\strong{Currency.} The models give phytoplankton and bacterioplankton
+biovolume, dry mass of invertebrates and tadpoles, and wet mass of fish and
+adult amphibians;
 every row is then
 converted to \code{currency} and \code{unit} as \code{\link[=convert_currency]{convert_currency()}} does, so that
 all the rows can be added up and compared. Biovolume goes to wet mass with
@@ -320,7 +357,10 @@ without an estimate keep \code{NA}, with the reason, and one warning reports how
 many there are. Amphibian juveniles, larvae of salamanders, newts and
 caecilians, and fish without lengths given a life stage or a sex, are not
 estimated: the reference has no masses for them. Tadpoles are not
-estimated in wet mass (see Tadpoles).
+estimated in wet mass (see Tadpoles). Cyanobacteria and taxa of kingdoms
+other than those of bacteria and archaea given as bacterioplankton are not
+estimated, nor bacterioplankton with lengths (it is estimated from its cell
+volume).
 }
 
 \section{Assumptions}{

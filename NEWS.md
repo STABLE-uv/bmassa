@@ -1,3 +1,70 @@
+# bmassa 0.7.0
+
+## Changes that alter results
+
+* Phytoplankton goes to nitrogen and phosphorus (issue #7): rows of
+  phytoplankton that were not estimated in those currencies now are. The
+  estimates and draws of the other groups and currencies do not change.
+
+## New features
+
+* Freshwater bacterioplankton: `broad_group = "bacterioplankton"`, bacteria
+  and archaea counted together as cells. A row takes the mean cell volume of
+  its sample when it was measured (`cell_volume_um3`, a new optional column
+  of the abundance table), taken as known (`method = "cell_volume"`), or
+  otherwise the typical cell volume of freshwater bacterioplankton (median
+  0.081 um3), a new model without taxonomy (`bacterioplankton_cell`). The
+  biovolume goes to wet mass with the density of water, to carbon with an
+  allometry of carbon per cell on cell volume (log10 C = 2.270 + 0.715 log10
+  V, C in fg, V in um3), and to nitrogen and phosphorus with the molar C:N
+  (median 5.2) and C:P (median 49) of bacterioplankton; there is no dry
+  mass, ash-free dry mass or energy of bacterioplankton. The models are
+  fitted with a random intercept of the source to a compilation of published
+  measurements of 35 sources, and the carbon screened with the dry matter of
+  bacteria of Bratbak and Dundas (1984) (`cite_sources()`). In the
+  totals and draws, the uncertainty of the models and the deviation of a new
+  data set are shared by all the rows, and the deviation of a sample is that
+  of each row. Archaea counted apart and groups of bacteria (counted by
+  FISH) take the models of whole assemblages, noted as an extrapolation;
+  cyanobacteria are phytoplankton and are not estimated as bacterioplankton.
+* `simulate()` draws several currencies jointly (issue #6): with `currency`
+  (and `unit`), the mass of each row is drawn once in the currency of its
+  model and converted to every currency within each draw, with the errors of
+  the conversion factors shared by the currencies that go through them. The
+  ratio of two currencies of a row in a draw (such as the carbon per wet mass
+  of a node, for `calc_fluxes()` of *bwebs*) therefore keeps the uncertainty
+  of the factors; with independent simulations of each currency, the masses
+  of the same draw were uncorrelated. The rows of the result stack the
+  currencies, with `estimate_row`, the row of the estimate.
+* Nitrogen and phosphorus of phytoplankton (issue #7), from its carbon, with
+  models of the molar C:N (median 9.0) and C:P (median 233) of the seston of
+  lakes, reservoirs and ponds, fitted with a random intercept of the data
+  source to the Limno-STOICH database (Corman et al. 2026; 2900 and 2502
+  samples of 32 and 23 data sources). The seston holds detritus and bacteria
+  besides phytoplankton, which the rows note. Rows counted in natural units
+  need `cells_per_unit`, as for carbon.
+* `standardize_taxa()` takes bacterioplankton: the answers must be bacteria
+  or archaea, and a name of the rank of domain (`"Bacteria"`, `"Archaea"`)
+  gets it as its kingdom.
+* `get_reference()` has the table `plankton_models` (the models of plankton
+  without taxonomy: those of bacterioplankton and the C:N and C:P of lake
+  seston) and `info$plankton_fitted_on`.
+
+## Minor changes
+
+* The `rows` of `simulate()` start with `estimate_row`, also with one
+  currency.
+* The uncertainty of rows without one of their own (a cell volume given)
+  is `"none"`, and `"conversion"` once converted with a quantified factor.
+
+## Documentation
+
+* `vignette("tuesday-lake")` adds the cross-validation of the models, with
+  each source of the plankton models left out in turn: 91-97 % of the
+  values inside their 95 % intervals, except the carbon per cell of
+  bacterioplankton (80 %, six sources with different methods).
+* `vignette("bmassa")` has a section on bacterioplankton.
+
 # bmassa 0.6.1
 
 ## Changes that alter results

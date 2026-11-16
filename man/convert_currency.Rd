@@ -77,7 +77,15 @@ Phytoplankton biovolumes are converted to wet mass with the conventional
 density of 1 g/cm3 (EN 16695) and, for single cells (or natural units with
 a known number of cells), to carbon with the carbon-volume equations of
 Menden-Deuer and Lessard (2000), and from carbon to energy with the factor
-of Platt and Irwin (1973), 11.40 cal/mg C (SD 1.108).
+of Platt and Irwin (1973), 11.40 cal/mg C (SD 1.108), and to nitrogen and
+phosphorus with models of the molar C:N and C:P of lake seston fitted to
+the Limno-STOICH database (Corman et al. 2026; from version 0.7.0).
+Bacterioplankton biovolumes (from version 0.7.0) go to wet mass with the
+same density, to carbon with an allometry of carbon per cell on cell
+volume fitted to bacterioplankton, and from carbon to nitrogen and
+phosphorus with models of the molar C:N and C:P of bacterioplankton, all
+fitted to a compilation of published measurements listed by
+\code{\link[=cite_sources]{cite_sources()}}.
 }
 \details{
 \strong{Factors.} For a row whose log mass in its own currency \eqn{A} is
@@ -138,9 +146,9 @@ alone, and values of studies already in the data bank were left out. The
 compositions are of whole animals (molluscs without shell, as their dry
 mass): the phosphorus of fish includes that of their bones (a median of
 3.0 \% of the dry mass in the factors of their model, against 0.9 \% in those
-of invertebrates). Phytoplankton and amphibians are not converted to
-nitrogen or phosphorus, nor rotifers to phosphorus (the model has no
-factors of rotifers).
+of invertebrates). Adult amphibians are not converted to nitrogen or
+phosphorus, nor rotifers to phosphorus (the model has no factors of
+rotifers); phytoplankton is, from its carbon (below).
 
 \strong{Rotifer wet mass.} The conversion models have no wet to dry mass
 factors of rotifers, so their dry mass is taken as 10 \% of the wet mass,
@@ -223,17 +231,82 @@ of it for the mean of the 10 samples. The samples were net phytoplankton
 Scotia), a marine coastal bay, and the energy is gross energy by bomb
 calorimetry: its use for freshwater phytoplankton is an extrapolation (the
 rows say so in \code{note}).
+
+\strong{Phytoplankton nitrogen and phosphorus.} From the carbon (version
+0.7.0), with the molar C:N or C:P \eqn{r} of the seston of lakes,
+reservoirs and ponds of the Limno-STOICH database (Corman et al. 2026):
+\deqn{\ln X = \ln C + \ln(M_X / M_C) - \ln r, \qquad \ln r \sim N(\mu, V_\mu + \sigma^2_{source} + \sigma^2_{sample})}{ln X = ln C + ln(M_X / M_C) - ln r, ln r ~ N(mu, V_mu + sigma2_source + sigma2_sample)}
+with \eqn{M} the molar masses (12.011, 14.007 and 30.974 g/mol), and
+\eqn{\mu}{mu}, its variance \eqn{V_\mu}{V_mu} and the standard deviations
+between the data sources of the database and between the samples of a
+source from a model with a random effect of the source (\code{plankton_models}
+in \code{\link[=get_reference]{get_reference()}}): C:N, 2900 samples of 32 data sources, median 9.0,
+SD (ln) 0.25 between sources and 0.29 within them; C:P, 2502 samples of
+23 data sources, median 233, SD 0.56 and 0.46, so that a new sample of a
+new data set falls, 95 \% of the time, between 4.2 and 19 (C:N) and between
+56 and 980 (C:P). The seston of the pelagic zone of lakes is mostly
+phytoplankton, but it holds detritus, bacteria and small zooplankton too,
+and its composition stands for that of phytoplankton (the rows say so in
+\code{note}). Oligotrophic lakes have higher ratios than eutrophic ones (C:P
+1.8 times, C:N 1.3 times, in the samples with a trophic status), which the
+models do not separate (in cross-validation, with each data source left
+out in turn, 94 \% of the C:N and 97 \% of the C:P values fell inside their
+95 \% intervals). The seston of streams, rivers, wetlands and coastal
+waters, the historical survey of Birge and Juday (1900-1943) and ratios
+more than 4 robust standard deviations from the median were left out. In
+\code{\link[=summarize_biomass]{summarize_biomass()}} and \code{\link[=simulate]{simulate()}}, the uncertainty of \eqn{\mu}{mu}
+and the deviation of a new source are shared by all the rows of
+phytoplankton, and the deviation of a sample is that of a population.
+
+\strong{Bacterioplankton.} From version 0.7.0, with models fitted by REML with a
+random intercept of the source to a compilation of measurements of
+bacterioplankton (\code{plankton_models} in \code{\link[=get_reference]{get_reference()}}). The wet mass is
+the biovolume at the density of water, as for phytoplankton; the buoyant
+density of cultured bacteria is 1.09-1.13 g/cm3 (Bratbak and Dundas 1984),
+a difference not included. The carbon per cell comes from 44 pairs of cell
+volume (epifluorescence microscopy) and carbon of 6 sources:
+\deqn{\log_{10} C = a + b \log_{10} V, \qquad a = 2.270, \quad b = 0.715}{log10(C) = a + b log10(V), a = 2.270, b = 0.715}
+with \eqn{C} in fg C per cell and \eqn{V} in um3 (volumes 0.036-0.71 um3;
+pairs above 600 fg C per um3, more carbon than cells can hold, were left
+out; a cell volume outside that range is noted as an extrapolation). The
+log carbon is normal with mean \eqn{\ln 10\, a + b \eta_V}{ln(10) a + b eta_V}
+and variance \eqn{b^2 \tau_V^2 + V_{ab}(\eta_V) + (\ln 10)^2 (\sigma^2_{source} + \sigma^2_{sample})}{b^2 tau_V^2 + V_ab(eta_V) + ln(10)^2 (sigma2_source + sigma2_sample)},
+where \eqn{V_{ab}(\eta_V)}{V_ab(eta_V)} is the variance of
+\eqn{\ln 10\, \hat a + \hat b \eta_V}{ln(10) a + b eta_V} from the covariance of the
+estimates, and \eqn{\sigma_{source} = 0.29}{sigma_source = 0.29} and
+\eqn{\sigma_{sample} = 0.14}{sigma_sample = 0.14} (log10) the standard deviations between
+sources and between the samples of a source. Nitrogen and phosphorus come
+from the carbon as for phytoplankton, with the molar C:N and C:P of
+bacterioplankton, fitted to all the aquatic samples with carbon and the
+element, with or without a cell volume: C:N, 81 samples of 11 sources,
+median 5.2, SD (ln) 0.12 between sources and 0.30 within them, a new sample
+of a new data set between 2.8 and 9.9 (95 \%); C:P, 35 samples of 6
+sources, median 49, SD 0.95 within sources (none between them could be
+estimated), between 7.5 and 324. Most values of C:P are of cultures, and
+only three sources measured freshwater bacterioplankton, which is often
+limited by phosphorus. In cross-validation, with each source left out in
+turn, 93 \% of the C:N and 91 \% of the C:P values fell inside their 95 \%
+intervals, but only 80 \% of the carbon values: the cells of Nagata (1986),
+predicted from the other five sources, hold about a quarter of the carbon
+predicted, which shows how much one data set can differ and how poorly six
+sources measure that variation (\code{dev/validation/plankton_cross_validation.md}
+in the source repository). There is no dry mass, AFDM or energy of
+bacterioplankton. In \code{\link[=summarize_biomass]{summarize_biomass()}} and \code{\link[=simulate]{simulate()}}, the
+uncertainty of the parameters of each model and the deviation of a new
+source are shared by all the rows of bacterioplankton, and the deviation of
+a sample is drawn for each row.
 }
 \section{Missing values and zeros}{
 
 Rows without an estimate stay \code{NA}. Rows that cannot be converted get
 \code{NA}: adult amphibians to AFDM, carbon, nitrogen or phosphorus (the
 reference data have too few conversion factors for them), tadpoles to wet
-mass, AFDM or energy (none in the reference), phytoplankton to dry mass,
-AFDM, nitrogen or phosphorus (no factors from biovolume), phytoplankton
-counted in natural units without
-\code{cells_per_unit} to carbon or energy (the equation is for single cells,
+mass, AFDM or energy (none in the reference), phytoplankton to dry mass or
+AFDM (no factors from biovolume), phytoplankton counted in natural units
+without \code{cells_per_unit} to carbon, energy, nitrogen or phosphorus (the
+carbon-volume equation is for single cells,
 and with \eqn{b < 1} it would underestimate the carbon of a colony),
+bacterioplankton to dry mass, AFDM or energy (no factors from biovolume),
 and taxa that match no node of the conversion model (a phylum without
 factors in it, e.g. rotifers to phosphorus). An abundance of 0 keeps a
 biomass of 0.
@@ -270,7 +343,7 @@ head(as.data.frame(carbon)[, c("site", "taxon_id", "converted_from", "ind_median
                                "ind_lower", "ind_upper", "unit", "status")])
 summarize_biomass(carbon, by = c("site", "broad_group"), na_rm = TRUE, seed = 1)
 
-# Nitrogen and phosphorus (phytoplankton and adult amphibians stay NA)
+# Nitrogen and phosphorus (adult amphibians stay NA)
 p <- suppressWarnings(convert_currency(est, to = "phosphorus", unit = "ug"))
 head(as.data.frame(p)[, c("site", "taxon_id", "ind_median", "unit", "status")])
 
@@ -290,6 +363,10 @@ Brenes-Soto A, Dierenfeld ES, Bosch G, Hendriks WH, Janssens GPJ (2019).
 Gaining insights in the nutritional metabolism of amphibians: analyzing
 body nutrient profiles of the African clawed frog, \emph{Xenopus laevis}.
 \emph{PeerJ}, 7, e7365. \doi{10.7717/peerj.7365}
+
+Bratbak G, Dundas I (1984). Bacterial dry matter content and biomass
+estimations. \emph{Applied and Environmental Microbiology}, 48, 755-757.
+\doi{10.1128/aem.48.4.755-757.1984}
 
 Brey T, Müller-Wiegmann C, Zittier ZMC, Hagen W (2010). Body composition in
 aquatic organisms - a global data bank of relationships between mass,
@@ -345,6 +422,10 @@ stoichiometric theory: implications for nutrient storage in wetlands.
 Menden-Deuer S, Lessard EJ (2000). Carbon to volume relationships for
 dinoflagellates, diatoms, and other protist plankton. \emph{Limnology and
 Oceanography}, 45, 569-579. \doi{10.4319/lo.2000.45.3.0569}
+
+Nagata T (1986). Carbon and nitrogen content of natural planktonic
+bacteria. \emph{Applied and Environmental Microbiology}, 52, 28-32.
+\doi{10.1128/aem.52.1.28-32.1986}
 
 Oliver RL, Kinnear AJ, Ganf GG (1981). Measurements of cell density of three
 freshwater phytoplankters by density gradient centrifugation. \emph{Limnology

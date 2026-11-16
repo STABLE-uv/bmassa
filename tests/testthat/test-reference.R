@@ -6,7 +6,12 @@ test_that("the reference has its tables and versions", {
   expect_s3_class(ref, "bmassa_reference")
   expect_named(ref, c("models", "lwr_types", "nodes", "components", "fixed", "conversion_models",
                       "conversion_nodes", "conversion_components", "conversion_fixed",
-                      "carbon_equations", "colonial_genera", "sources", "info"))
+                      "carbon_equations", "plankton_models", "colonial_genera", "sources", "info"))
+  pm <- ref$plankton_models
+  expect_identical(paste(pm$group, pm$model),
+                   c(paste("bacterioplankton", c("cell_volume", "carbon_volume", "c_to_n", "c_to_p")),
+                     paste("phytoplankton", c("c_to_n", "c_to_p"))))
+  expect_true(all(unlist(strsplit(pm$sources, ";")) %in% ref$sources$source_id))
   expect_true(all(c("Microcystis", "Dinobryon") %in% ref$colonial_genera))
   expect_setequal(ref$conversion_models$domain, c("invertebrate", "fish", "amphibian_larva"))
   expect_true(all(c(ref$conversion_models$from, ref$conversion_models$to) %in%
@@ -36,8 +41,23 @@ test_that("the reference has its tables and versions", {
   expect_equal(ref$carbon_equations$log10_a, c(-0.541, -0.665))
   expect_equal(ref$carbon_equations$b, c(0.811, 0.939))
   expect_equal(ref$info$col_release, "COL26.10 XR")
-  expect_setequal(ref$models$domain, c("phytoplankton", "invertebrate", "fish", "amphibian",
-                                       "amphibian_larva"))
+  expect_setequal(ref$models$domain, c("phytoplankton", "bacterioplankton", "invertebrate", "fish",
+                                       "amphibian", "amphibian_larva"))
+  # The typical cell volume of bacterioplankton is a model of the estimation
+  # without taxonomy: one root node and the variances of its plankton model.
+  bm <- ref$models[ref$models$domain == "bacterioplankton", ]
+  expect_equal(unlist(bm[c("model", "kind", "count_unit", "currency", "unit", "levels")]),
+               c(model = "bacterioplankton_cell", kind = "typical", count_unit = "cell",
+                 currency = "biovolume", unit = "um3", levels = ""))
+  bn <- ref$nodes[ref$nodes$model == "bacterioplankton_cell", ]
+  cv <- pm[pm$group == "bacterioplankton" & pm$model == "cell_volume", ]
+  expect_equal(nrow(bn), 1L)
+  expect_equal(c(bn$level, bn$node, bn$sources), c("root", "all", cv$sources))
+  expect_equal(c(bn$path_intercept, bn$path_var, bn$n_units),
+               c(cv$intercept, cv$var_intercept, cv$n_values))
+  bc <- ref$components[ref$components$model == "bacterioplankton_cell", ]
+  expect_equal(bc$value[match(c("source", "residual"), bc$level)],
+               c(cv$sd_source, cv$sd_residual)^2)
   expect_output(print(ref), "bmassa_reference")
 })
 
