@@ -22,8 +22,9 @@
 #   design.csv              one row per mesocosm: tank, treatment, habitat,
 #                           concentration_ug_L, replicate, volume_L, depth_m,
 #                           area_m2
-#   phytoplankton.csv       Day, Treatment, Concentration and cells/L of each
-#                           taxon (units of the metadata of the workbook)
+#   phytoplankton.csv       Day, Treatment, Concentration and cells/mL of each
+#                           taxon (the metadata of the workbook say cells/L;
+#                           the authors confirmed cells/mL on 2026-11-16)
 #   zooplankton.csv         the same, individuals/L
 #   macroinvertebrates.csv  the same, individuals in the two traps (30 x 10 cm
 #                           each) of each mesocosm and date, together

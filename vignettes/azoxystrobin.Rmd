@@ -48,8 +48,8 @@ phyto[1:3, 1:7]
 c(phytoplankton = ncol(phyto), zooplankton = ncol(zoo), macroinvertebrates = ncol(macro)) - 3
 ```
 
-The phytoplankton are cells per litre and the zooplankton individuals per
-litre; the macroinvertebrates are the individuals caught in the two traps
+The phytoplankton are cells per millilitre and the zooplankton individuals
+per litre; the macroinvertebrates are the individuals caught in the two traps
 (30 × 10 cm each) of each mesocosm and date. The treatment is `W` for the
 eutrophic lake and `S` for the water spring.
 
@@ -192,11 +192,12 @@ adults (see below).
 
 The abundance table has one row per sample and taxon: the tank as `site`,
 the day as `date`, and in `per` what each abundance refers to, that is, how
-much was sampled. The plankton are densities per litre (`"L"`). The
-macroinvertebrates were counted in two traps of 30 × 10 cm per mesocosm and
-date, so their `per` is the area of the two traps, `"600 cm2"`. A zero is a
-taxon looked for and not found, and its biomass is zero. The habitat and the
-concentration go along with the rows.
+much was sampled. The phytoplankton are densities per millilitre (`"mL"`)
+and the zooplankton per litre (`"L"`). The macroinvertebrates were counted
+in two traps of 30 × 10 cm per mesocosm and date, so their `per` is the
+area of the two traps, `"600 cm2"`. A zero is a taxon looked for and not
+found, and its biomass is zero. The habitat and the concentration go along
+with the rows.
 
 ```{r abundance}
 keep <- long$raw_name %in% units$raw_name
@@ -204,16 +205,18 @@ ab <- data.frame(site = long$tank, date = long$day,
                  taxon_id = units$taxon_id[match(paste(long$broad_group, long$raw_name),
                                                  paste(units$broad_group, units$raw_name))],
                  abundance = long$abundance,
-                 per = ifelse(long$broad_group == "macroinvertebrate", "600 cm2", "L"),
+                 per = unname(c(phytoplankton = "mL", zooplankton = "L",
+                                macroinvertebrate = "600 cm2")[long$broad_group]),
                  habitat = long$habitat, concentration = long$concentration)[keep, ]
 head(ab, 3)
 ```
 
-Densities per litre and per pair of traps cannot be compared or added up.
-Given the size of each mesocosm, `convert_abundance()` takes them all to the
-whole mesocosm (`"site"`): the two traps are 3.9 % of the bottom of a tank
-and a litre 0.081 % of its water, and `per_assumption` says so; the density
-of the sample is taken as that of the whole tank.
+Densities per millilitre, per litre and per pair of traps cannot be
+compared or added up. Given the size of each mesocosm, `convert_abundance()`
+takes them all to the whole mesocosm (`"site"`): the two traps are 3.9 % of
+the bottom of a tank and a litre 0.081 % of its water (a millilitre, a
+thousand times less), and `per_assumption` says so; the density of the
+sample is taken as that of the whole tank.
 
 ```{r basis}
 tanks <- data.frame(site = design$tank, area = design$area_m2, area_unit = "m2",

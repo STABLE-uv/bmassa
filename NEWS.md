@@ -1,3 +1,15 @@
+# bmassa 0.6.1
+
+## Changes that alter results
+
+* The phytoplankton of the azoxystrobin case study
+  (`inst/extdata/azoxystrobin/phytoplankton.csv`, `vignette("azoxystrobin")`)
+  are cells per millilitre, not per litre as the metadata of the original
+  workbook said: the authors confirmed it. The vignette now takes them with
+  `per = "mL"`, so their abundances and biomasses per mesocosm are 1000 times
+  those of version 0.6.0. The effects of azoxystrobin, as ratios, do not
+  change.
+
 # bmassa 0.6.0
 
 ## Changes that alter results

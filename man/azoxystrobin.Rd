@@ -12,8 +12,9 @@ Comma-separated files (UTF-8) in
 (0, 2, 20, 200), \code{replicate} (1 to 3), \code{volume_L}, \code{depth_m} and
 \code{area_m2}.}
 \item{phytoplankton.csv}{120 samples: \code{Day}, \code{Treatment},
-\code{Concentration} and the cells per litre of 45 taxa (units of the
-metadata of the original workbook).}
+\code{Concentration} and the cells per millilitre of 45 taxa (the metadata
+of the original workbook say per litre; the authors confirmed per
+millilitre).}
 \item{zooplankton.csv}{The same samples, individuals per litre of 34
 taxa.}
 \item{macroinvertebrates.csv}{The same samples, individuals of 29 taxa

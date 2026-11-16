@@ -392,7 +392,7 @@ Foundation (NSF) and operated under cooperative agreement by Battelle.
 
 ## Status
 
-Version 0.6.0, not on CRAN. In cross-validation, the 95 % intervals
+Version 0.6.1, not on CRAN. In cross-validation, the 95 % intervals
 cover 92-97 % of new populations of species in the reference and 94-98 %
 of species left out (10 of the 14 length-mass equations of the 7 species
 of tadpoles). Masses without lengths are much more uncertain (the median
