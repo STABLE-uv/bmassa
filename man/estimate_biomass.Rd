@@ -393,6 +393,20 @@ calorimetry, often of large or adult animals, and weigh about 6 times
 (95 \% interval 3.6-11) the means of all the individuals of field samples of
 Hrycik et al. (2024) for the same taxa; they are a fixed contrast in the
 model, and benthic invertebrates are predicted as population means.
+
+Some reference masses come from animals preserved in formalin and were
+not corrected for it: the wet masses of Hrycik et al. (2024), on which
+those of benthic invertebrates without lengths rest (5-10 \% formalin,
+rinsed and blotted before weighing, and converted to dry mass with the
+factors of live animals), the dry masses of the crustacean zooplankton of
+Culver et al. (1985), with and without lengths (4 \% formalin), and the
+length-mass relations of the box-corer samples of the CADSES lagoons (4 \%
+formalin). In 4 \% formalin, four estuarine invertebrates lost 13-37 \% of
+their wet mass and 16-47 \% of their dry mass in 90 days (Wetzel et al.
+2005); in 10 \% formaldehyde, the dry mass of four freshwater invertebrates
+did not change significantly (Leuven et al. 1985). These masses may thus
+be low, in some taxa by a third or more; Hrycik et al. (2024) judge the
+loss smaller than the errors of handling.
 }
 
 \examples{
@@ -418,12 +432,23 @@ Koning A, Pin K, Chhuoy S, et al. (2024). Weight and length measurements
 for 37 Mekong River fish species of the 'Dai' fishery. Dryad.
 \doi{10.5061/dryad.dr7sqvb5h}
 
+Leuven RSEW, Brock TCM, van Druten HAM (1985). Effects of preservation on
+dry- and ash-free dry weight biomass of some common aquatic
+macro-invertebrates. \emph{Hydrobiologia}, 127, 151-159.
+\doi{10.1007/BF00004193}
+
 NEON (National Ecological Observatory Network) (2026). Fish
 electrofishing, gill netting, and fyke netting counts (DP1.20107.001),
 RELEASE-2026. \doi{10.48443/s1e6-df79}
 
 Sprugel DG (1983). Correcting for bias in log-transformed allometric
 equations. \emph{Ecology}, 64, 209-210.
+
+Wetzel MA, Leuchs H, Koop JHE (2005). Preservation effects on wet weight,
+dry weight, and ash-free dry weight biomass estimates of four common
+estuarine macro-invertebrates: no difference between ethanol and formalin.
+\emph{Helgoland Marine Research}, 59, 206-213.
+\doi{10.1007/s10152-005-0220-z}
 
 The sources of the reference data are listed by \code{\link[=cite_sources]{cite_sources()}}.
 }

@@ -120,6 +120,13 @@ convert_abundance <- function(abundance, to, sites = NULL) {
     factor[i] <- conv$factor
     assumption[i] <- conv$assumption
   }
+  bad <- which(!is.finite(factor) | factor <= 0)
+  if (length(bad) > 0L) {
+    abort_input(sprintf(paste("The sizes of the bases give no finite factor in %s (%s to %s): use",
+                              "sizes of ordinary magnitude."),
+                        format_rows(bad), format_items(quote_items(unique(per[bad]))), target$label),
+                rows = bad)
+  }
   ab$abundance_original <- ab$abundance
   ab$per_original <- per
   ab$abundance <- ab$abundance * factor
@@ -147,9 +154,12 @@ parse_basis <- function(x) {
   dim <- ifelse(canon %in% names(volume_unit_L), "volume",
                 ifelse(canon %in% names(area_unit_m2), "area",
                        ifelse(canon %in% "site", "site", NA_character_)))
-  dim[is.na(num) | num <= 0 | (dim %in% "site" & has_num)] <- NA_character_
+  dim[is.na(num) | !is.finite(num) | num <= 0 | (dim %in% "site" & has_num)] <- NA_character_
   size <- ifelse(dim %in% "volume", num * volume_unit_L[canon],
                  ifelse(dim %in% "area", num * area_unit_m2[canon], 1))
+  # A size that is not a finite positive number in L or m2 (version 0.8.0:
+  # "1e999 L", "1e-320 mL") cannot be read either.
+  dim[!is.finite(size) | size <= 0 | size < 1e-300] <- NA_character_
   num_text <- vapply(num, function(v) format(v, scientific = FALSE, trim = TRUE), character(1))
   label <- ifelse(has_num, paste(num_text, canon), canon)
   list(dim = unname(dim), size = unname(size), label = unname(label))

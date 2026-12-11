@@ -92,7 +92,17 @@ fitted to a compilation of published measurements listed by
 normal with mean \eqn{\eta_A} and variance \eqn{\tau_A^2}, the log mass in
 \eqn{B} is
 \deqn{\ln m_B = \ln m_A + s \ln f, \qquad \ln f \sim N(\eta_f, \tau_f^2)}{ln m_B = ln m_A + s ln f, ln f ~ N(eta_f, tau_f^2)}
-where \eqn{\ln f} is predicted for the taxon by the conversion model of its
+for the energy densities, and with \eqn{\mathrm{logit}\, f \sim N(\eta_f,
+\tau_f^2)}{logit f ~ N(eta_f, tau_f^2)} for the fractions (from version
+0.8.0): the mass ratios of a part of the organism to a whole that contains
+it (dry to wet mass, AFDM to dry mass, carbon, nitrogen and phosphorus to
+dry mass or AFDM), whose factor stays below 1, so that, for instance, the
+AFDM never exceeds the dry mass in the draws of
+\link[=simulate.bmassa_estimate]{simulate()}. For a
+fraction the estimates take \eqn{s \ln f} as normal with its variance and
+with the mean that keeps the mean of \eqn{f^s} (computed by quadrature),
+and the simulations draw \eqn{f} itself. The prediction
+(\eqn{\ln f} or \eqn{\mathrm{logit}\, f}{logit f}) is made for the taxon by the conversion model of its
 domain from \eqn{A} to \eqn{B} (\eqn{s = 1}) or, if there is none, from
 \eqn{B} to \eqn{A} (\eqn{s = -1}); without either, the conversion goes
 through dry mass (for fish, carbon, nitrogen and phosphorus come from wet to
@@ -107,11 +117,11 @@ factors come from the data bank of Brey et al. (2010), which compiles many
 studies, so the differences between studies are part of the variation
 between records, and most models have one to four sources, too few to
 estimate a variance between them (those of carbon, nitrogen and phosphorus
-of invertebrates have nine to eleven). A source with its own methods may
-still deviate as a whole: in
-cross-validation, with each source left out in turn, 66 \% of the wet to
-dry mass factors and 61 \% of the dry mass to carbon factors of invertebrates
-fell inside their 95 \% intervals. The errors of the factor and of the mass are
+of invertebrates have ten to twelve). A source with its own methods may
+still deviate as a whole: in cross-validation, with each source left out in
+turn, 66 \% of the wet to dry mass factors of invertebrates fell inside their
+95 \% intervals, against 81-95 \% of their carbon, nitrogen and phosphorus
+factors. The errors of the factor and of the mass are
 independent: \eqn{\tau_B^2 = \tau_A^2 + \tau_f^2}{tau_B^2 = tau_A^2 + tau_f^2}.
 
 \strong{Energy.} The factor is an energy density in J per ug of the mass of the

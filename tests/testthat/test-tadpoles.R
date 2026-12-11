@@ -143,9 +143,10 @@ test_that("tadpoles go to carbon, nitrogen and phosphorus, not to wet mass or en
     n <- ref$conversion_nodes[k, ]
     cc <- ref$conversion_components
     v_f <- n$path_var + sum(cc$value[cc$model == m & cc$level == "residual"])
+    sm <- step_moments(m, n$path_intercept, v_f)
     # Dry mass in mg to the element in ug: x 1000.
-    expect_equal(log(e1$ind_median) - log(e0$ind_median * 1000), n$path_intercept, tolerance = 1e-12)
-    expect_equal(tau2_of(e1) - tau2_of(e0), v_f, tolerance = 1e-10)
+    expect_equal(log(e1$ind_median) - log(e0$ind_median * 1000), sm$shift, tolerance = 1e-8)
+    expect_equal(tau2_of(e1) - tau2_of(e0), sm$var, tolerance = 1e-8)
     expect_match(e1$conversion, paste0("dry_mass->", el, ": ", m, ", species"))
     expect_match(e1$conversion_sources, "knapp2021")
   }
@@ -154,14 +155,14 @@ test_that("tadpoles go to carbon, nitrogen and phosphorus, not to wet mass or en
   share <- function(el, level = "family") {
     k <- ref$conversion_nodes$model == paste0("amphibian_larva dry_mass_to_", el) &
       ref$conversion_nodes$level == level
-    exp(ref$conversion_nodes$path_intercept[k])
+    stats::plogis(ref$conversion_nodes$path_intercept[k])
   }
   expect_true(all(share("carbon") > 0.40 & share("carbon") < 0.50))
   expect_true(all(share("nitrogen") > 0.07 & share("nitrogen") < 0.12))
   expect_true(all(share("phosphorus") > 0.008 & share("phosphorus") < 0.014))
   fish_p <- ref$conversion_nodes$model == "fish dry_mass_to_phosphorus" &
     ref$conversion_nodes$level == "root"
-  expect_lt(share("phosphorus", "root"), exp(ref$conversion_nodes$path_intercept[fish_p]))
+  expect_lt(share("phosphorus", "root"), stats::plogis(ref$conversion_nodes$path_intercept[fish_p]))
   for (to in c("wet_mass", "energy", "afdm")) {
     expect_warning(cv <- convert_currency(est, to = to), class = "bmassa_warning_not_estimable")
     e1 <- as.data.frame(cv)

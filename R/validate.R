@@ -228,7 +228,17 @@ format_interval <- function(lower, upper, include_lower = TRUE, include_upper = 
   )
 }
 
+# Key of the rows of `data` by the columns `by` (version 0.8.0): each value
+# enters through key_part(), so that a missing value and the text "NA" (a
+# site or a habitat called "NA") give different keys, and no value, whatever
+# it holds, can be read as another.
 make_key <- function(data, by) {
-  cols <- lapply(data[by], function(v) if (is.factor(v)) as.character(v) else v)
-  do.call(paste, c(unname(cols), sep = "\u001f"))
+  do.call(paste, c(unname(lapply(data[by], key_part)), sep = "\u001f"))
+}
+
+# A part of a key: "NA" for a missing value, otherwise the number of
+# characters of the text, ":" and the text.
+key_part <- function(v) {
+  v <- as_text(v)
+  ifelse(is.na(v), "NA", paste0(nchar(v, type = "chars", allowNA = TRUE), ":", v))
 }

@@ -1,10 +1,10 @@
 # Source effect in the conversion models (outside the check)
 #
-# The conversion models (data-raw/fit_conversions.R) have a random effect of
-# source when they have two or more sources; a prediction is then for a new
-# source (the effects of the sources left out, their variance added). For
-# each such model, compares the fit with it (A, as in 0.3.0) and without it
-# (N):
+# Up to 0.3.0 the conversion models (data-raw/fit_conversions.R) had a random
+# effect of source when they had two or more sources; a prediction was then
+# for a new source (the effects of the sources left out, their variance
+# added). Since 2026-11-06 they are fitted without it. For each model with
+# two or more sources, compares the fit with it (A) and without it (N):
 #  - the components (SD of source, of the residual and of the levels);
 #  - the median, by source, of the ratio between the prediction for a species
 #    node and the mean of its factors, in the species measured by a single
@@ -15,7 +15,11 @@
 #    95 % interval, the median ×/÷ factor of that interval and the bias (mean
 #    of y − η, ln) by source.
 # The data are those of the fitted models (data-raw/derived/conversion_used.csv,
-# after the screening of fit_conversions.R).
+# after the screening of fit_conversions.R). Since 0.8.0 the fractions are
+# fitted on the logit scale and the other factors on the log scale
+# (conversion_scale() in data-raw/fit_models.R), as in fit_conversions.R; the
+# ratios, the factors of the intervals and the biases are given on the scale
+# of the factor (ln).
 # Writes dev/validation/source_effect_conversions.md.
 # From the package root: Rscript dev/validation/source_effect_conversions.R  (about 2 h)
 
@@ -27,9 +31,16 @@ used <- read.csv(file.path(out_dir, "conversion_used.csv"), stringsAsFactors = F
 currency <- function(x, shell) paste0(x, ifelse(shell, "+shell", ""))
 cv0$pair <- paste0(currency(cv0$from, cv0$from_shell), "_to_", currency(cv0$to, cv0$to_shell))
 u <- cv0[match(used$conversion_id, cv0$conversion_id), ]
+logit_pair <- conversion_scale(u$pair) == "logit"
+stopifnot(all(u$factor[logit_pair] > 0 & u$factor[logit_pair] < 1))
+y <- log(u$factor)
+y[logit_pair] <- stats::qlogis(u$factor[logit_pair])
 d_all <- data.frame(record_id = u$conversion_id, source_id = u$source_id, taxon = u$taxon,
-                    pair = u$pair, habitat = u$habitat, stage = "unspecified", y = log(u$factor),
+                    pair = u$pair, habitat = u$habitat, stage = "unspecified", y = y,
                     stringsAsFactors = FALSE)
+# ln of the factor at a value on the scale of the fit of model m (at eta, the
+# median factor).
+ln_factor <- function(x, m) ifelse(conversion_scale(m) == "logit", stats::plogis(x, log.p = TRUE), x)
 d_all <- add_lineage(d_all, rt)
 stopifnot(attr(d_all, "lost") == 0)
 # Tadpoles: models of their own, as in fit_conversions.R.
@@ -69,21 +80,9 @@ fit_variant <- function(d, m, v) {
   list(tabs = model_tables(fit, f, m, "typical", levels), levels = levels, fit = fit)
 }
 # A habitat without factors in the fit is taken as unknown, as in
-# convert_currency(): no habitat effect, and the habitat variance added.
-predict_rows <- function(a, nd) {
-  tabs <- a$tabs
-  hab <- tabs$nodes$level == "habitat"
-  if (any(hab) && any(!nd$habitat %in% tabs$nodes$node[hab])) {
-    extra <- tabs$nodes[which(hab)[1], ]
-    extra$node <- extra$path <- "<unknown>"
-    extra$effect <- 0
-    extra$effect_var <- tabs$components$value[tabs$components$level == "habitat" &
-                                                tabs$components$quantity == "variance"]
-    tabs$nodes <- rbind(tabs$nodes, extra)
-    nd$habitat[!nd$habitat %in% tabs$nodes$node[hab]] <- "<unknown>"
-  }
-  predict_tables(tabs, nd, "typical", a$levels)
-}
+# convert_currency(): no habitat effect, and the habitat variance added
+# (predict_tables() in data-raw/fit_models.R, since 0.8.0).
+predict_rows <- function(a, nd) predict_tables(a$tabs, nd, "typical", a$levels)
 
 set.seed(20261106)
 one_model <- function(m) {
@@ -159,8 +158,10 @@ res <- res[!grepl("not identified", res$species, fixed = TRUE), ]
 key <- paste(res$model, res$species)
 n_s <- tapply(res$source, key, function(s) length(unique(s)))
 single <- res[n_s[key] == 1, ]
-sm <- stats::aggregate(cbind(y, eta) ~ model + variant + source + species, single, mean)
-sm$ratio <- exp(sm$eta - sm$y)
+single$ly <- ln_factor(single$y, single$model)
+single$leta <- ln_factor(single$eta, single$model)
+sm <- stats::aggregate(cbind(ly, leta) ~ model + variant + source + species, single, mean)
+sm$ratio <- exp(sm$leta - sm$ly)
 ratio <- stats::aggregate(ratio ~ model + source + variant, sm, stats::median)
 n_sp <- stats::aggregate(species ~ model + source, sm[sm$variant == "A", ], length)
 ratio <- stats::reshape(ratio, idvar = c("model", "source"), timevar = "variant", direction = "wide")
@@ -170,10 +171,12 @@ ratio <- ratio[order(ratio$model, -ratio$species), ]
 
 z <- (cv$y - cv$eta) / sqrt(cv$vt)
 cv$inside <- abs(z) <= stats::qnorm(0.975)
-cv$factor <- exp(stats::qnorm(0.975) * sqrt(cv$vt))
+half <- stats::qnorm(0.975) * sqrt(cv$vt)
+cv$factor <- exp((ln_factor(cv$eta + half, cv$model) - ln_factor(cv$eta - half, cv$model)) / 2)
+cv$dev <- ln_factor(cv$y, cv$model) - ln_factor(cv$eta, cv$model)
 summ <- function(x) data.frame(n = nrow(x), cov95 = round(100 * mean(x$inside)),
                                factor95 = round(stats::median(x$factor), 2),
-                               bias = round(mean(x$y - x$eta), 3))
+                               bias = round(mean(x$dev), 3))
 overall <- do.call(rbind, lapply(split(cv, list(cv$model, cv$scheme, cv$variant), drop = TRUE), function(x)
   cbind(x[1, c("model", "scheme", "variant")], summ(x))))
 overall <- overall[order(overall$model, overall$scheme, overall$variant), ]
@@ -193,13 +196,13 @@ lines <- c("# Source effect in the conversion models", "",
                   R.version.string, "; *lme4* ", as.character(utils::packageVersion("lme4")),
                   ", Bates et al. 2015, <https://doi.org/10.18637/jss.v067.i01>",
                   "; seed 20261106)."), "",
-           "Variants: `A`, random effect of source (as fitted in `data-raw/fit_conversions.R`); `N`, without it. Only the models with two or more sources. `used_by`: `package`, used by `convert_currency()`; `model_data.R`, used to convert reference data before the fits of the mass models.", "",
+           "Variants: `A`, random effect of source (as fitted up to 0.3.0); `N`, without it (as fitted in `data-raw/fit_conversions.R` since the decision of 2026-11-06). Only the models with two or more sources. `used_by`: `package`, used by `convert_currency()`; `model_data.R`, used to convert reference data before the fits of the mass models.", "",
            "## Models", "", md_table(info), "",
-           "## Components (SD, ln)", "", md_table(param), "",
+           "## Components (SD, on the scale of the fit: logit for the fractions, ln for the other factors)", "", md_table(param), "",
            "## Species of a single source: prediction / mean of their factors (median)", "",
            md_table(ratio), "",
            "## Cross-validation", "",
-           "`unit`: 10 groups of factors; `species`: 10 groups of species; `source`: each source left out in turn (when the rest has 30 or more factors of 5 or more species). `cov95`: % of values inside the 95 % interval; `factor95`: median ×/÷ factor of the interval; `bias`: mean of y − η (ln).", "",
+           "`unit`: 10 groups of factors; `species`: 10 groups of species; `source`: each source left out in turn (when the rest has 30 or more factors of 5 or more species). `cov95`: % of values inside the 95 % interval; `factor95`: median ×/÷ factor of the interval (square root of the ratio of its ends, on the scale of the factor); `bias`: mean of ln y − ln of the median prediction.", "",
            md_table(overall), "",
            "### Sources other than Brey et al. (2010), schemes `unit` and `species`", "",
            md_table(by_source))

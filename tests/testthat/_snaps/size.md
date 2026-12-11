@@ -9,11 +9,11 @@
       Interval: prediction 95 %, from 200 draws
       Classes: [0, 1) [1, 10) [10, Inf)
        site per mean_size median_size share_excluded approximation
-         S1  m2      3.66        2.72          0.000          TRUE
-         S2  m2      2.82        3.59          0.000         FALSE
-         S3  m2      3.61        2.88          0.000         FALSE
-         S4  m2      2.59        2.35          0.000          TRUE
-         S5  m2  22537.27    20283.54          0.882         FALSE
+         S1  m2      3.48        2.82          0.000          TRUE
+         S2  m2      2.52        3.20          0.000         FALSE
+         S3  m2      3.57        2.85          0.000         FALSE
+         S4  m2      2.30        2.24          0.000          TRUE
+         S5  m2  23426.53    21083.87          0.882         FALSE
          S6  m2        NA          NA             NA            NA
       Use as.data.frame() for all the indicators and x$classes for the size classes.
 

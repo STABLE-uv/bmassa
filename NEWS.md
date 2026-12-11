@@ -1,3 +1,121 @@
+# bmassa 0.8.0
+
+## Changes that alter results
+
+* The errors of the taxonomic paths, of the stage groups and of the fixed
+  contrasts of the model of invertebrates without lengths are now drawn and
+  added jointly, as in the fit. The variance of a stage effect was added to
+  that of the path without their covariance, which is strongly negative
+  because the stage groups are confounded with the taxonomy (one group holds
+  all the invertebrates other than insects). The variance of the parameters
+  of a prediction was therefore about four times too large (median over the
+  species of the reference), the mean individual mass of invertebrates
+  without lengths about 40 % too high in rotifers, crustaceans, molluscs and
+  annelids and 11-14 % in insects, and their 95 % intervals about 30 % and
+  10 % too wide on the log scale. In the azoxystrobin case study the mean
+  biomass of macroinvertebrates and zooplankton falls by 27 %. In
+  cross-validation, the 95 % intervals of a new population of a species of
+  the reference now cover 94 % of its records (SD of z 1.04; before, 96 %
+  and 0.89), with a median factor of 7.5 instead of 13.6. In Tuesday Lake
+  (`vignette("tuesday-lake")`), 85 % of the measured masses fall inside
+  their intervals (91 % before): its rotifers and two of its cladocerans are
+  much lighter than predicted.
+* Each model now has global parameters, drawn once and shared by its rows:
+  the stage effects and contrasts of the invertebrates without lengths, the
+  sources of the models with an effect of source (phytoplankton, adult
+  amphibians) and the habitats of the conversion models. The paths of the
+  nodes are drawn from the root down given them, which reproduces the joint
+  covariance of the fit (`dev/validation/joint_errors.md`). As a result:
+  - the rows of a fixed contrast (copepodites and nauplii of copepods) share
+    one realization of it;
+  - the covariances between taxa of different branches, and so the
+    intervals of totals, change also in the models with an effect of
+    source, whose per-row intervals stay the same;
+  - a conversion with a known habitat includes the covariance of the habitat
+    effect with the path of the factor.
+* The conversion factors that are fractions, mass ratios of a part of the
+  organism to a whole that contains it (dry to wet mass, AFDM to dry mass,
+  carbon, nitrogen and phosphorus to dry mass or AFDM), are fitted on the
+  logit scale instead of the log scale, so they stay below 1. On the log
+  scale a fraction was lognormal: in the joint draws of `example_survey` the
+  AFDM exceeded the dry mass in 16-41 % of the draws of invertebrates and
+  fish; it never does now. The estimates take the log of such a factor as
+  normal, with its variance and the mean that keeps the mean of the factor;
+  the simulations draw the factor itself. In `example_survey` the mean AFDM
+  falls by about 4 %, the carbon of invertebrates rises by about 1 %, and
+  the other currencies change by less than 1 %. Carbon and AFDM are still
+  separate fractions of the dry mass, so a draw can give more carbon than
+  AFDM (at most 4 % of the draws there, in a snail).
+* The AFDM of fish goes through their dry mass (wet to dry mass, then dry
+  mass to AFDM) instead of the model from wet mass to AFDM, so that it stays
+  below the dry mass in joint draws; it changes by 0-4 % and its intervals
+  narrow.
+* The wet masses of Hrycik et al. (2024) and the dry masses with shell of
+  the CADSES molluscs, converted for the fits of the mass models, take the
+  median factors of the new fits (191 typical masses changed by -2 to
+  +12 %, 63 length-mass equations by -6 to +11 %), which changes slightly
+  the predictions of invertebrates.
+* Measured individuals (`length` in `lengths`): their mean mass is the mean
+  of the means of the masses of their lengths, and the simulations draw the
+  slope of the length-mass relation with each length. They were taken at
+  the length of their mean mass under the estimated slope, which ignored the
+  uncertainty of the slope: the mean mass was up to 2 % low for lengths ten
+  times apart (up to 6 % in molluscs), and the shares of biomass of the size
+  classes of `summarize_size()` came out without uncertainty. The variance of
+  the log mean mass is now that at the mean log length weighted by mass.
+* `get_reference()` has the tables `globals` and `conversion_globals`. The
+  nodes have the columns `path_var_cond`, `parent_cov_cond` and `globals`,
+  and `effect_var` of the stage and habitat effects is now the variance of
+  their error jointly with the fixed effects. `conversion_models` has the
+  column `scale` (`"logit"` or `"ln"`). Estimates and references of earlier
+  versions are refused.
+
+## Bug fixes
+
+* A site, date or group called `"NA"` had the same key as a missing one: the
+  lengths of a site `"NA"` went to every site (a missing site in `lengths`
+  stands for all of them), and `summarize_biomass()` added up the groups
+  `NA` and `"NA"`. The keys now keep them apart.
+* After a conversion, and so in every result of `estimate_biomass()` in a
+  currency other than that of its model, `diagnostics` counted the rows
+  before the conversion; it now counts the rows returned.
+* A classification that contradicts the broad group is not estimated: a bird
+  given as a fish got the mass of all the fish of the reference, and
+  `standardize_taxa()` matched it. Birds, mammals, reptiles and tunicates
+  are not fish, vertebrates are not zooplankton or macroinvertebrates, and
+  fungi, animals, land plants, archaea and bacteria other than cyanobacteria
+  are not phytoplankton.
+* `standardize_taxa()` kept for the session an answer of the GBIF service
+  that could not be read (an error page), so a new call failed again without
+  asking; it now keeps only the answers that read as JSON, and keeps those
+  received when other queries fail, as its message says.
+* `estimate_biomass()` took any text in `per` (`"bananas"` gave a biomass in
+  mg/bananas); it now requires the size of the sample, as
+  `convert_abundance()` does, and bases whose size overflows (`"1e999 L"`)
+  are refused.
+* `nsim`, `n_draws` and `seed` must be finite whole numbers (`seed` within
+  the range of integers): infinite values gave internal errors.
+
+## Other changes
+
+* The help of `estimate_biomass()` and the README name the reference masses
+  that come from animals preserved in formalin (the wet masses of Hrycik et
+  al. 2024, on which those of benthic invertebrates without lengths rest;
+  the dry masses of Culver et al. 1985; the CADSES box-corer samples). They
+  are not corrected and may be low, in some taxa by a third or more.
+
+Preparation of the first submission to CRAN:
+
+* `DESCRIPTION` declares British English (`Language: en-GB`), the spelling of
+  the documentation.
+* `inst/COPYRIGHTS`, and the `Copyright` field of `DESCRIPTION`, also cover
+  the reference tables of `R/sysdata.rda` (the parameters fitted to the
+  sources listed by `cite_sources()`, without their records) and the answers
+  of the GBIF service recorded for the tests, with the licence of the
+  Catalogue of Life (CC BY 4.0).
+* The first author and maintainer is listed as Pablo Amador, so the package
+  is cited as Amador and Rico (2026).
+
 # bmassa 0.7.0
 
 ## Changes that alter results

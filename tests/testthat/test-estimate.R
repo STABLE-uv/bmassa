@@ -36,7 +36,10 @@ test_that("a species matched in the reference is predicted from its path (hand c
                     ref$nodes$node == "Limnodrilus hoffmeisteri", ]
   st <- ref$nodes[ref$nodes$model == m & ref$nodes$level == "stage" & ref$nodes$node == "non_insect", ]
   eta <- nd$path_intercept + st$effect
-  tau2 <- nd$path_var + st$effect_var + comp(m, "residual", "intercept") + comp(m, "source", "intercept")
+  # The variance of the parameters: the path given the global parameters of
+  # the model, plus the stage group with its covariance with the path.
+  tau2 <- param_var(nd, m, "stage non_insect") + comp(m, "residual", "intercept") +
+    comp(m, "source", "intercept")
   expect_equal(e$match_level, "species")
   expect_equal(e$ind_median, exp(eta))
   expect_equal(e$ind_mean, exp(eta + tau2 / 2))
@@ -242,8 +245,8 @@ test_that("copepods are taken as adults without a stage, with contrasts for cope
   expect_equal(e$status[5], "not_estimated")
   expect_match(e$reason[5], "copepodite")
   # Hand calculation: path of the node, effect of the group of the other
-  # invertebrates and fixed contrast, with the variance of the contrast and
-  # twice its covariance with the path.
+  # invertebrates and fixed contrast, with the variances and covariances of
+  # the path, the group and the contrast.
   m <- "invertebrate_individual"
   nd <- ref$nodes[ref$nodes$model == m & ref$nodes$level == e$match_level[4] &
                     ref$nodes$node == e$match_name[4], ]
@@ -255,7 +258,7 @@ test_that("copepods are taken as adults without a stage, with contrasts for cope
     expect_equal(e$ind_median[i], exp(nd$path_intercept + st$effect + fx$estimate))
     lv <- strsplit(ref$models$levels[ref$models$model == m], ",")[[1]]
     below <- lv[seq_along(lv) > match(e$match_level[i], lv)]
-    v <- nd$path_var + st$effect_var + fx$se^2 + 2 * nd[[paste0("contrast_cov_copepod_", k)]] +
+    v <- param_var(nd, m, c("stage non_insect", paste0("contrast copepod_", k))) +
       sum(vapply(below, function(l) comp(m, l, "intercept"), numeric(1))) +
       comp(m, "residual", "intercept") + comp(m, "source", "intercept")
     expect_equal(e$ind_upper[i], exp(log(e$ind_median[i]) + stats::qnorm(0.975) * sqrt(v)))
@@ -349,17 +352,24 @@ test_that("individual lengths give the mean mass of the individuals (hand calcul
                     ref$nodes$node == e$match_name[1] & ref$nodes$length_type %in% "body_length", ]
   lt <- ref$lwr_types[ref$lwr_types$model == m & ref$lwr_types$length_type == "body_length", ]
   b <- nd$path_slope
-  mass <- function(x) exp(nd$path_intercept + b * (log(x) - lt$centre))
-  # The mean of the masses of the individuals is the mass at the length of
-  # their mean mass, which the estimate uses.
-  expect_equal(e$ind_median[1], sum(n * mass(L)) / sum(n))
+  # Variance of the log mass at a centred log length: path, missing species
+  # and the variation between equations and studies.
+  var_at <- function(x) {
+    nd$path_var + 2 * x * nd$path_cov + x^2 * nd$path_var_slope +
+      comp(m, "species", "intercept") + 2 * x * comp(m, "species", "intercept_slope") +
+      x^2 * comp(m, "species", "slope") + comp(m, "residual", "intercept") +
+      comp(m, "equation", "intercept") + comp(m, "study", "intercept")
+  }
+  x <- log(L) - lt$centre
+  # The length of their mean mass at the estimated slope (`length_mm`) is
+  # still given, but the mean mass is the mean of the means of the masses of
+  # the lengths (version 0.8.0), with the variance of its log at the mean log
+  # length weighted by mass.
   expect_equal(e$length_mm[1], (sum(n * L^b) / sum(n))^(1 / b))
-  xc <- log(e$length_mm[1]) - lt$centre
-  v <- nd$path_var + 2 * xc * nd$path_cov + xc^2 * nd$path_var_slope +
-    comp(m, "species", "intercept") + 2 * xc * comp(m, "species", "intercept_slope") +
-    xc^2 * comp(m, "species", "slope") + comp(m, "residual", "intercept") +
-    comp(m, "equation", "intercept") + comp(m, "study", "intercept")
-  expect_equal(e$ind_upper[1], exp(log(e$ind_median[1]) + stats::qnorm(0.975) * sqrt(v)))
+  expect_equal(e$ind_mean[1], sum(n * exp(nd$path_intercept + b * x + var_at(x) / 2)) / sum(n))
+  xbar <- sum(n * L^b * x) / sum(n * L^b)
+  expect_equal(e$ind_upper[1], exp(log(e$ind_mean[1]) - var_at(xbar) / 2 +
+                                     stats::qnorm(0.975) * sqrt(var_at(xbar))))
   expect_true(is.na(e$corrections[1]))
   expect_match(e$note[1], "mean mass of 12 individuals measured \\(6-14 mm\\)")
   # Individuals beyond the range of the node move it up, as a mean length.

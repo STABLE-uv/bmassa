@@ -41,13 +41,18 @@
 #'     slope of ln mass on ln length), its conditional variances and
 #'     covariance (`path_var`, `path_var_slope`, `path_cov`), the covariances
 #'     with the path of the parent (`parent_cov`, `parent_cov_is`,
-#'     `parent_cov_si`, `parent_cov_ss`), the effect of the node itself
-#'     (`effect`, `effect_slope`; `effect_var` for stage effects), and, in
-#'     the model of invertebrates without lengths, the covariance of the path
-#'     with the fixed contrasts of copepodites and nauplii
-#'     (`contrast_cov_copepod_copepodite`, `contrast_cov_copepod_nauplius`;
-#'     also `contrast_cov_rotifer_weighing` and `contrast_cov_moreau_benthos`,
-#'     not used in predictions).
+#'     `parent_cov_si`, `parent_cov_ss`), the variance of the path and its
+#'     covariance with that of the parent given the global parameters of the
+#'     model (`path_var_cond`, `parent_cov_cond`; equal to `path_var` and
+#'     `parent_cov` in models without them), the loadings of the path on
+#'     those parameters (`globals`, semicolon-separated, in the order of
+#'     `index` in `globals`), the effect of the node itself (`effect`,
+#'     `effect_slope`; for stage effects, `effect_var`, the variance of their
+#'     error), and, in the model of invertebrates without lengths, the
+#'     covariance of the path with the fixed contrasts of copepodites and
+#'     nauplii (`contrast_cov_copepod_copepodite`,
+#'     `contrast_cov_copepod_nauplius`; also `contrast_cov_rotifer_weighing`
+#'     and `contrast_cov_moreau_benthos`, not used in predictions).
 #'   * `components`: variance components (`value`, natural logs) by `model`,
 #'     `level` (taxonomic levels, `"equation"`, `"study"`, `"source"`,
 #'     `"population"` (fish without lengths and typical lengths of tadpoles:
@@ -58,6 +63,14 @@
 #'     `"study"` is the variance of a new study, from a second fit with an
 #'     effect of study, and `"equation"` the rest of the variance between
 #'     equations of the fit without it (the paths come from that fit).
+#'   * `globals`: the global parameters of each model that has them (version
+#'     0.8.0): the fixed contrasts of the model of invertebrates without
+#'     lengths and the levels of its stage groups, and the sources of the
+#'     models with an effect of source. One row per parameter, with `model`,
+#'     `index`, `type` (`"stage"`, `"contrast"`, `"source"`, `"habitat"`),
+#'     `level`, `estimate` and `cov`, its row of their covariance
+#'     (semicolon-separated): their errors are drawn jointly with the paths
+#'     of the nodes, as in the fit.
 #'   * `fixed`: fixed effects by model, with standard errors and covariances
 #'     (intercepts and slopes by length type; in the model of invertebrates
 #'     without lengths, the contrasts `c_copepod_copepodite` and
@@ -70,11 +83,15 @@
 #'     of the ratio between two currencies of the same organisms), with
 #'     `model`, `domain` (`"invertebrate"`, `"fish"` or `"amphibian_larva"`,
 #'     tadpoles), `from` and `to`
-#'     (currencies), `levels` and `context` (`"habitat"` when the model has a
-#'     crossed effect of habitat, otherwise empty).
-#'   * `conversion_nodes`, `conversion_components`, `conversion_fixed`: as
-#'     `nodes`, `components` and `fixed`, for the conversion models; the
-#'     nodes of level `"habitat"` hold the habitat effects.
+#'     (currencies), `levels`, `context` (`"habitat"` when the model has a
+#'     crossed effect of habitat, otherwise empty) and `scale` (`"logit"` for
+#'     the fractions, whose factor stays below 1, and `"ln"` for the energy
+#'     densities; version 0.8.0).
+#'   * `conversion_nodes`, `conversion_components`, `conversion_fixed`,
+#'     `conversion_globals`: as `nodes`, `components`, `fixed` and
+#'     `globals`, for the conversion models; the nodes of level `"habitat"`
+#'     hold the habitat effects, which are the global parameters of the
+#'     models that have them.
 #'   * `carbon_equations`: the carbon-volume equations of Menden-Deuer and
 #'     Lessard (2000, Table 4) for diatoms and the other protists, with the
 #'     95 % confidence intervals of their coefficients.
@@ -113,6 +130,15 @@
 #' models with a random intercept of the source. The estimate and variance of each path come from the
 #' joint conditional distribution of the fixed and random effects, so the
 #' effects of a node and of its ancestors are not treated as independent.
+#' The stage groups, habitats and sources are crossed with the taxonomy, so
+#' their effects and the fixed contrasts (the global parameters) covary with
+#' the paths: the variance of a prediction is that of its path given them
+#' (`path_var_cond`) plus \eqn{q'Gq}{q'Gq}, with \eqn{G}{G} their covariance
+#' and \eqn{q}{q} the loadings of the node plus the stage, habitat or
+#' contrast of the prediction, and the simulations draw them once per model,
+#' shared by its rows, and the paths from the root down given them. This
+#' reproduces the joint distribution of the fit (checked in
+#' `dev/validation/joint_errors.md` of the source repository).
 #' Records identified above species have nodes of their own in the fit, which
 #' are not kept here because no user taxon can match them.
 #' @references Bates D, Mächler M, Bolker B, Walker S (2015). Fitting linear
@@ -170,6 +196,11 @@ check_reference <- function(reference, arg = "reference", call = sys.call(-1)) {
     abort_input(sprintf(
       "`%s` must be the result of get_reference(), not %s.", arg, describe_value(reference)
     ), call = call)
+  }
+  if (is.null(reference$globals) || is.null(reference$conversion_globals)) {
+    abort_input(sprintf(paste(
+      "`%s` comes from a version of bmassa before 0.8.0 (it has no global parameters of the",
+      "models); use get_reference()."), arg), call = call)
   }
   invisible(reference)
 }

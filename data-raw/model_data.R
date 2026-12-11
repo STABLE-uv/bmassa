@@ -55,15 +55,23 @@ Sys.unsetenv("BMASSA_FIT_ONLY_FUNCTIONS")
 with_lineage <- function(d) add_lineage(d, rt)
 stopifnot(!anyDuplicated(rt_key))
 cn <- lapply(c(nodes = "conversion_nodes.csv", components = "conversion_components.csv",
-               fixed = "conversion_fixed.csv"),
+               fixed = "conversion_fixed.csv", globals = "conversion_globals.csv"),
              function(f) read.csv(file.path(out_dir, f), stringsAsFactors = FALSE, encoding = "UTF-8"))
 # ln of the conversion factor for rows with a lineage: deepest node of the
-# conversion model, with the variance for a new population of the taxon.
+# conversion model, with the variance for a new population of the taxon. The
+# fractions are fitted on the logit scale (version 0.8.0): the ln of their
+# median factor, with the variance by the delta method.
 convert_ln <- function(d, model, habitat) {
   tabs <- lapply(cn, function(x) x[x$model == model, , drop = FALSE])
   stopifnot(nrow(tabs$nodes) > 0)
   d$habitat <- habitat
-  predict_tables(tabs, d, "typical", model_levels(tabs))
+  p <- predict_tables(tabs, d, "typical", model_levels(tabs))
+  if (conversion_scale(model) == "logit") {
+    f <- stats::plogis(p$eta)
+    p$eta <- log(f)
+    p$v_total <- p$v_total * (1 - f)^2
+  }
+  p
 }
 stage_group <- function(s) {
   s <- tolower(s)

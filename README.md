@@ -97,10 +97,10 @@ and the factor by which the median is divided and multiplied to get its
 check_coverage(tx, ln)
 #> <bmassa_coverage> 20 taxa, 23 rows (13 without lengths, 9 with lengths, 1 from typical lengths)
 #>   phytoplankton      typical        species 4, genus 1; median factor 12
-#>   zooplankton        typical        species 3; median factor 12
+#>   zooplankton        typical        species 3; median factor 6.5
 #>   zooplankton        length         species 1; median factor 2.6
-#>   macroinvertebrate  typical        species 1, genus 1, family 1; median factor 14
-#>   macroinvertebrate  length         species 2, genus 1, family 1; median factor 3
+#>   macroinvertebrate  typical        species 1, genus 1, family 1; median factor 7.8
+#>   macroinvertebrate  length         species 2, genus 1, family 1; median factor 3.1
 #>   fish               typical        species 1, genus 1; median factor 7.8
 #>   fish               length         species 1, genus 2; median factor 1.4
 #>   amphibian          typical_length family 1; median factor 15
@@ -136,16 +136,16 @@ print(e[e$site == "L1", c("taxon_id", "method", "match_level", "length_mm", "ind
 #> 3       t03        typical       genus        NA   1.00e-06  4.79e-08  2.09e-05   mg
 #> 4       t04        typical     species        NA   5.49e-08  4.55e-09  6.62e-07   mg
 #> 5       t05        typical     species        NA   1.01e-07  8.55e-09  1.20e-06   mg
-#> 6       t06        typical     species        NA   2.18e-04  1.86e-05  2.56e-03   mg
-#> 7       t07        typical     species        NA   8.53e-04  7.19e-05  1.01e-02   mg
-#> 8       t08         length     species      2.20   4.85e-01  1.44e-01  1.63e+00   mg
-#> 9       t09        typical     species        NA   4.18e-02  2.97e-03  5.88e-01   mg
-#> 10      t10         length     species     12.00   3.30e+00  1.01e+00  1.07e+01   mg
-#> 11      t11         length     species      6.00   3.27e+00  7.64e-01  1.40e+01   mg
-#> 12      t12         length      family     16.00   6.65e+01  1.20e+01  3.68e+02   mg
-#> 13      t13         length       genus      7.98   3.49e+00  9.80e-01  1.24e+01   mg
-#> 14      t14        typical      family        NA   2.66e+00  7.11e-02  9.95e+01   mg
-#> 15      t15        typical     species        NA   1.23e+00  8.99e-02  1.68e+01   mg
+#> 6       t06        typical     species        NA   2.18e-04  3.39e-05  1.41e-03   mg
+#> 7       t07        typical     species        NA   8.52e-04  1.31e-04  5.57e-03   mg
+#> 8       t08         length     species      2.20   4.84e-01  1.36e-01  1.72e+00   mg
+#> 9       t09        typical     species        NA   4.07e-02  4.92e-03  3.36e-01   mg
+#> 10      t10         length     species     12.00   3.33e+00  9.89e-01  1.12e+01   mg
+#> 11      t11         length     species      6.00   3.31e+00  7.87e-01  1.39e+01   mg
+#> 12      t12         length      family     16.00   6.73e+01  1.25e+01  3.64e+02   mg
+#> 13      t13         length       genus      7.98   3.56e+00  9.69e-01  1.31e+01   mg
+#> 14      t14        typical      family        NA   2.68e+00  1.04e-01  6.88e+01   mg
+#> 15      t15        typical     species        NA   1.23e+00  1.54e-01  9.83e+00   mg
 #> 16      t16         length     species    150.00   5.55e+04  4.57e+04  6.75e+04   mg
 #> 17      t17         length       genus    110.00   2.02e+04  1.48e+04  2.77e+04   mg
 #> 18      t18        typical     species        NA   4.45e+02  5.70e+01  3.48e+03   mg
@@ -174,21 +174,21 @@ print(ec[ec$site == "L1", c("taxon_id", "converted_from", "ind_median", "ind_low
 #> 3       t03      biovolume   1.42e-04  8.18e-06  2.47e-03   ug
 #> 4       t04      biovolume   9.29e-06  8.97e-07  9.63e-05   ug
 #> 5       t05      biovolume   1.65e-05  1.62e-06  1.68e-04   ug
-#> 6       t06       dry_mass   8.26e-03  6.85e-04  9.95e-02   ug
-#> 7       t07       dry_mass   2.98e-02  2.47e-03  3.59e-01   ug
-#> 8       t08       dry_mass   2.73e+01  1.00e+01  7.41e+01   ug
-#> 9       t09       dry_mass   2.82e+00  2.30e-01  3.45e+01   ug
-#> 10      t10       dry_mass   1.89e+02  6.86e+01  5.21e+02   ug
-#> 11      t11       dry_mass   3.11e+02  9.52e+01  1.02e+03   ug
-#> 12      t12       dry_mass   6.89e+03  1.54e+03  3.08e+04   ug
-#> 13      t13       dry_mass   2.33e+02  7.66e+01  7.10e+02   ug
-#> 14      t14       dry_mass   1.85e+02  5.52e+00  6.18e+03   ug
-#> 15      t15       dry_mass   7.54e+01  5.96e+00  9.54e+02   ug
-#> 16      t16       wet_mass   6.01e+06  3.66e+06  9.87e+06   ug
-#> 17      t17       wet_mass   2.12e+06  1.14e+06  3.92e+06   ug
-#> 18      t18       wet_mass   4.88e+04  5.78e+03  4.11e+05   ug
+#> 6       t06       dry_mass   8.35e-03  1.26e-03  5.55e-02   ug
+#> 7       t07       dry_mass   3.08e-02  4.61e-03  2.06e-01   ug
+#> 8       t08       dry_mass   2.76e+01  1.02e+01  7.43e+01   ug
+#> 9       t09       dry_mass   2.86e+00  4.25e-01  1.93e+01   ug
+#> 10      t10       dry_mass   1.92e+02  7.03e+01  5.26e+02   ug
+#> 11      t11       dry_mass   3.16e+02  9.80e+01  1.02e+03   ug
+#> 12      t12       dry_mass   6.98e+03  1.58e+03  3.08e+04   ug
+#> 13      t13       dry_mass   2.36e+02  7.61e+01  7.34e+02   ug
+#> 14      t14       dry_mass   1.86e+02  8.28e+00  4.19e+03   ug
+#> 15      t15       dry_mass   7.71e+01  1.09e+01  5.45e+02   ug
+#> 16      t16       wet_mass   5.98e+06  3.66e+06  9.77e+06   ug
+#> 17      t17       wet_mass   2.11e+06  1.15e+06  3.86e+06   ug
+#> 18      t18       wet_mass   4.85e+04  5.80e+03  4.06e+05   ug
 #> 19      t19           <NA>         NA        NA        NA <NA>
-#> 20      t20       dry_mass   5.37e+04  3.52e+03  8.21e+05   ug
+#> 20      t20       dry_mass   5.39e+04  3.52e+03  8.23e+05   ug
 ```
 
 Totals by site and group, by simulation with shared draws: two taxa
@@ -200,16 +200,16 @@ tot <- summarize_biomass(est_c, by = c("site", "broad_group"), na_rm = TRUE, see
 print(tot[, c("site", "broad_group", "biomass_unit", "biomass_mean", "biomass_lower",
               "biomass_upper", "n_missing")], digits = 3)
 #>    site       broad_group biomass_unit biomass_mean biomass_lower biomass_upper n_missing
-#> 1    L1         amphibian    ug/100 m2     4.24e+06      1.13e+05      2.29e+07         1
-#> 2    L1              fish    ug/100 m2     4.88e+07      3.17e+07      7.24e+07         0
-#> 3    L1 macroinvertebrate        ug/m2     3.19e+05      1.20e+05      8.11e+05         0
-#> 4    L1     phytoplankton        ug/mL     1.70e+00      2.94e-01      5.91e+00         0
-#> 5    L1       zooplankton         ug/L     2.98e+02      7.77e+01      1.14e+03         0
-#> 6    L2         amphibian    ug/100 m2     7.78e+06      2.07e+05      4.20e+07         1
-#> 7    L2              fish    ug/100 m2     4.47e+07      2.93e+07      7.03e+07         0
-#> 8    L2 macroinvertebrate        ug/m2     3.03e+05      9.19e+04      1.01e+06         0
-#> 9    L2     phytoplankton        ug/mL     1.98e+00      2.76e-01      7.56e+00         0
-#> 10   L2       zooplankton         ug/L     1.01e+02      8.45e+00      5.17e+02         1
+#> 1    L1         amphibian    ug/100 m2     4.25e+06      8.18e+04      1.97e+07         1
+#> 2    L1              fish    ug/100 m2     4.86e+07      3.15e+07      7.30e+07         0
+#> 3    L1 macroinvertebrate        ug/m2     3.01e+05      1.21e+05      6.67e+05         0
+#> 4    L1     phytoplankton        ug/mL     1.70e+00      2.40e-01      5.67e+00         0
+#> 5    L1       zooplankton         ug/L     2.51e+02      8.34e+01      5.82e+02         0
+#> 6    L2         amphibian    ug/100 m2     7.80e+06      1.50e+05      3.61e+07         1
+#> 7    L2              fish    ug/100 m2     4.45e+07      2.84e+07      7.02e+07         0
+#> 8    L2 macroinvertebrate        ug/m2     2.54e+05      9.63e+04      5.86e+05         0
+#> 9    L2     phytoplankton        ug/mL     1.98e+00      2.28e-01      7.94e+00         0
+#> 10   L2       zooplankton         ug/L     7.35e+01      1.51e+01      2.24e+02         1
 ```
 
 The size structure of each sample: the mean and median mass of the
@@ -223,15 +223,15 @@ sz <- summarize_size(est, by = c("site", "broad_group"), seed = 1)
 print(as.data.frame(sz)[, c("site", "broad_group", "mean_size", "median_size",
                             "share_excluded", "approximation")], digits = 3)
 #>    site       broad_group mean_size median_size share_excluded approximation
-#> 1    L1         amphibian  2.36e+04    2.12e+04          0.882         FALSE
-#> 2    L1              fish  7.92e+03    4.32e+02          0.000          TRUE
-#> 3    L1 macroinvertebrate  4.37e+00    2.34e+00          0.000          TRUE
-#> 4    L1     phytoplankton  3.42e-07    1.12e-07          0.000          TRUE
-#> 5    L1       zooplankton  7.87e-03    2.15e-04          0.000          TRUE
-#> 6    L2         amphibian  2.36e+04    2.12e+04          0.965         FALSE
-#> 7    L2              fish  4.95e+03    4.32e+02          0.000          TRUE
-#> 8    L2 macroinvertebrate  3.38e+00    1.24e+00          0.000          TRUE
-#> 9    L2     phytoplankton  1.86e-07    1.12e-07          0.000          TRUE
+#> 1    L1         amphibian  2.33e+04    2.10e+04          0.882         FALSE
+#> 2    L1              fish  7.97e+03    4.79e+02          0.000          TRUE
+#> 3    L1 macroinvertebrate  4.36e+00    2.27e+00          0.000          TRUE
+#> 4    L1     phytoplankton  3.29e-07    1.12e-07          0.000          TRUE
+#> 5    L1       zooplankton  7.64e-03    2.26e-04          0.000          TRUE
+#> 6    L2         amphibian  2.33e+04    2.10e+04          0.965         FALSE
+#> 7    L2              fish  4.98e+03    4.79e+02          0.000          TRUE
+#> 8    L2 macroinvertebrate  3.34e+00    1.37e+00          0.000          TRUE
+#> 9    L2     phytoplankton  1.77e-07    1.12e-07          0.000          TRUE
 #> 10   L2       zooplankton        NA          NA             NA            NA
 ```
 
@@ -252,13 +252,13 @@ sim <- simulate(est_w, nsim = 1000, seed = 1, population_by = "habitat")
 d <- as.data.frame(sim, draws = 1:2)
 print(head(d[, c("draw", "site", "taxon_id", "habitat", "ind_mass", "biomass",
                  "biomass_unit")]), digits = 3)
-#>   draw site taxon_id habitat ind_mass biomass biomass_unit
-#> 1    1   L1      t01    lake 3.47e-06 9380.43        mg/m2
-#> 2    1   L1      t02    lake 3.07e-08 1150.78        mg/m2
-#> 3    1   L1      t03    lake 1.32e-07   59.40        mg/m2
-#> 4    1   L1      t04    lake 4.86e-08  656.27        mg/m2
-#> 5    1   L1      t05    lake 1.59e-08   14.33        mg/m2
-#> 6    1   L1      t06    lake 1.00e-05    5.27        mg/m2
+#>   draw site taxon_id habitat ind_mass  biomass biomass_unit
+#> 1    1   L1      t01    lake 4.45e-05 120132.6        mg/m2
+#> 2    1   L1      t02    lake 1.24e-07   4642.8        mg/m2
+#> 3    1   L1      t03    lake 1.46e-06    656.7        mg/m2
+#> 4    1   L1      t04    lake 1.34e-06  18082.3        mg/m2
+#> 5    1   L1      t05    lake 7.36e-07    662.3        mg/m2
+#> 6    1   L1      t06    lake 1.58e-04     82.7        mg/m2
 ```
 
 ## Methods and decisions
@@ -439,7 +439,7 @@ Foundation (NSF) and operated under cooperative agreement by Battelle.
 
 ## Status
 
-Version 0.7.0, not on CRAN. In cross-validation, the 95 % intervals
+Version 0.8.0, not on CRAN. In cross-validation, the 95 % intervals
 cover 92-97 % of new populations of species in the reference and 94-98 %
 of species left out (10 of the 14 length-mass equations of the 7 species
 of tadpoles), and, with each source left out in turn, 91-97 % of the
@@ -457,6 +457,13 @@ lengths (a factor of 1.2 to 3.3): measure lengths where possible.
   share with the population means of Hrycik et al. (2024), so the
   estimates of benthic taxa measured only by Moreau depend on that
   correction (95 % interval 3.6 to 11).
+- Some reference masses come from animals preserved in formalin and are
+  not corrected for it: the population means of benthic invertebrates of
+  Hrycik et al. (2024), the crustacean zooplankton of Culver et
+  al. (1985) and the length-mass relations of the CADSES lagoons.
+  Preservation lowers the wet and dry mass of many invertebrates, so
+  these estimates may be low, in some taxa by a third or more
+  (`?estimate_biomass`).
 - Copepods without a stage are taken as adults: a count of a species
   that includes its copepodites is overestimated (1.4 to 3.6 times in
   the test with Tuesday Lake); give the copepodites as rows of their
@@ -474,9 +481,9 @@ lengths (a factor of 1.2 to 3.3): measure lengths where possible.
   of carbon, nitrogen and phosphorus of invertebrates and fish, four to
   twelve, one of them the Limno-STOICH database with 65 data sources),
   too few to estimate the variation between sources: with each source
-  left out in turn, 65 % of the wet to dry mass factors of invertebrates
+  left out in turn, 66 % of the wet to dry mass factors of invertebrates
   fall inside their 95 % intervals, against 81-95 % of their carbon,
-  nitrogen and phosphorus factors (version 0.6.0).
+  nitrogen and phosphorus factors (version 0.8.0).
 - Tadpoles (version 0.6.0) come from the tadpoles of 11 species of four
   wetlands of Georgia, USA (Knapp et al. 2021), before the metamorphic
   climax: those at the climax, whose tail is being resorbed, are

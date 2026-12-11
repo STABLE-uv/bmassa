@@ -41,13 +41,18 @@ the node (\code{path_intercept}; \code{path_slope} in length-mass models, the
 slope of ln mass on ln length), its conditional variances and
 covariance (\code{path_var}, \code{path_var_slope}, \code{path_cov}), the covariances
 with the path of the parent (\code{parent_cov}, \code{parent_cov_is},
-\code{parent_cov_si}, \code{parent_cov_ss}), the effect of the node itself
-(\code{effect}, \code{effect_slope}; \code{effect_var} for stage effects), and, in
-the model of invertebrates without lengths, the covariance of the path
-with the fixed contrasts of copepodites and nauplii
-(\code{contrast_cov_copepod_copepodite}, \code{contrast_cov_copepod_nauplius};
-also \code{contrast_cov_rotifer_weighing} and \code{contrast_cov_moreau_benthos},
-not used in predictions).
+\code{parent_cov_si}, \code{parent_cov_ss}), the variance of the path and its
+covariance with that of the parent given the global parameters of the
+model (\code{path_var_cond}, \code{parent_cov_cond}; equal to \code{path_var} and
+\code{parent_cov} in models without them), the loadings of the path on
+those parameters (\code{globals}, semicolon-separated, in the order of
+\code{index} in \code{globals}), the effect of the node itself (\code{effect},
+\code{effect_slope}; for stage effects, \code{effect_var}, the variance of their
+error), and, in the model of invertebrates without lengths, the
+covariance of the path with the fixed contrasts of copepodites and
+nauplii (\code{contrast_cov_copepod_copepodite},
+\code{contrast_cov_copepod_nauplius}; also \code{contrast_cov_rotifer_weighing}
+and \code{contrast_cov_moreau_benthos}, not used in predictions).
 \item \code{components}: variance components (\code{value}, natural logs) by \code{model},
 \code{level} (taxonomic levels, \code{"equation"}, \code{"study"}, \code{"source"},
 \code{"population"} (fish without lengths and typical lengths of tadpoles:
@@ -58,6 +63,14 @@ population), \code{"stage"},
 \code{"study"} is the variance of a new study, from a second fit with an
 effect of study, and \code{"equation"} the rest of the variance between
 equations of the fit without it (the paths come from that fit).
+\item \code{globals}: the global parameters of each model that has them (version
+0.8.0): the fixed contrasts of the model of invertebrates without
+lengths and the levels of its stage groups, and the sources of the
+models with an effect of source. One row per parameter, with \code{model},
+\code{index}, \code{type} (\code{"stage"}, \code{"contrast"}, \code{"source"}, \code{"habitat"}),
+\code{level}, \code{estimate} and \code{cov}, its row of their covariance
+(semicolon-separated): their errors are drawn jointly with the paths
+of the nodes, as in the fit.
 \item \code{fixed}: fixed effects by model, with standard errors and covariances
 (intercepts and slopes by length type; in the model of invertebrates
 without lengths, the contrasts \code{c_copepod_copepodite} and
@@ -70,11 +83,15 @@ from volumes and the population means are the ones predicted).
 of the ratio between two currencies of the same organisms), with
 \code{model}, \code{domain} (\code{"invertebrate"}, \code{"fish"} or \code{"amphibian_larva"},
 tadpoles), \code{from} and \code{to}
-(currencies), \code{levels} and \code{context} (\code{"habitat"} when the model has a
-crossed effect of habitat, otherwise empty).
-\item \code{conversion_nodes}, \code{conversion_components}, \code{conversion_fixed}: as
-\code{nodes}, \code{components} and \code{fixed}, for the conversion models; the
-nodes of level \code{"habitat"} hold the habitat effects.
+(currencies), \code{levels}, \code{context} (\code{"habitat"} when the model has a
+crossed effect of habitat, otherwise empty) and \code{scale} (\code{"logit"} for
+the fractions, whose factor stays below 1, and \code{"ln"} for the energy
+densities; version 0.8.0).
+\item \code{conversion_nodes}, \code{conversion_components}, \code{conversion_fixed},
+\code{conversion_globals}: as \code{nodes}, \code{components}, \code{fixed} and
+\code{globals}, for the conversion models; the nodes of level \code{"habitat"}
+hold the habitat effects, which are the global parameters of the
+models that have them.
 \item \code{carbon_equations}: the carbon-volume equations of Menden-Deuer and
 Lessard (2000, Table 4) for diatoms and the other protists, with the
 95 \% confidence intervals of their coefficients.
@@ -121,6 +138,15 @@ published or fitted equation inside its range of lengths, and the plankton
 models with a random intercept of the source. The estimate and variance of each path come from the
 joint conditional distribution of the fixed and random effects, so the
 effects of a node and of its ancestors are not treated as independent.
+The stage groups, habitats and sources are crossed with the taxonomy, so
+their effects and the fixed contrasts (the global parameters) covary with
+the paths: the variance of a prediction is that of its path given them
+(\code{path_var_cond}) plus \eqn{q'Gq}{q'Gq}, with \eqn{G}{G} their covariance
+and \eqn{q}{q} the loadings of the node plus the stage, habitat or
+contrast of the prediction, and the simulations draw them once per model,
+shared by its rows, and the paths from the root down given them. This
+reproduces the joint distribution of the fit (checked in
+\code{dev/validation/joint_errors.md} of the source repository).
 Records identified above species have nodes of their own in the fit, which
 are not kept here because no user taxon can match them.
 }

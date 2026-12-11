@@ -48,7 +48,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Pablo Amador Crespo \email{pamadorc@gmail.com} (\href{https://orcid.org/0000-0002-3793-8794}{ORCID}) [copyright holder]
+\strong{Maintainer}: Pablo Amador \email{pamadorc@gmail.com} (\href{https://orcid.org/0000-0002-3793-8794}{ORCID}) [copyright holder]
 
 Authors:
 \itemize{

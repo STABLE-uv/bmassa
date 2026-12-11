@@ -61,10 +61,11 @@ test_that("a factor conversion adds the path and the variances of its model (han
     j <- conv_node(m, id)
     n <- ref$conversion_nodes[j, ]
     # Without habitat: its variance is added (the conversion models have no
-    # effect of source).
+    # effect of source). Carbon over dry mass is a fraction (logit scale).
     v_f <- n$path_var + missing_var(m, n$level) + comp(m, "residual") + comp(m, "habitat")
-    expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), n$path_intercept, tolerance = 1e-12)
-    expect_equal(tau2_of(e1, i) - tau2_of(e0, i), v_f, tolerance = 1e-10)
+    sm <- step_moments(m, n$path_intercept, v_f)
+    expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), sm$shift, tolerance = 1e-8)
+    expect_equal(tau2_of(e1, i) - tau2_of(e0, i), sm$var, tolerance = 1e-8)
     expect_equal(e1$unit[i], "mg")
     expect_equal(e1$converted_from[i], "dry_mass")
     expect_match(e1$uncertainty[i], "conversion$")
@@ -78,8 +79,9 @@ test_that("an inverse conversion changes the sign of the factor, not its varianc
   i <- row_of("t10")
   n <- ref$conversion_nodes[conv_node(m, "t10"), ]
   v_f <- n$path_var + missing_var(m, n$level) + comp(m, "residual") + comp(m, "habitat")
-  expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), -n$path_intercept, tolerance = 1e-12)
-  expect_equal(tau2_of(e1, i) - tau2_of(e0, i), v_f, tolerance = 1e-10)
+  sm <- step_moments(m, n$path_intercept, v_f, s = -1)
+  expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), sm$shift, tolerance = 1e-8)
+  expect_equal(tau2_of(e1, i) - tau2_of(e0, i), sm$var, tolerance = 1e-8)
   expect_match(e1$conversion[i], "^dry_mass->wet_mass: inverse of invertebrate wet_mass_to_dry_mass")
 })
 
@@ -94,11 +96,14 @@ test_that("fish go to carbon through dry mass, and the two factors add up", {
     h <- ref$conversion_nodes[ref$conversion_nodes$model == m &
                                 ref$conversion_nodes$level == "habitat" &
                                 ref$conversion_nodes$node == "freshwater", ]
-    eta <- eta + n$path_intercept + h$effect
-    v <- v + n$path_var + missing_var(m, n$level) + comp(m, "residual") + h$effect_var
+    sm <- step_moments(m, n$path_intercept + h$effect,
+                       param_var(n, m, "habitat freshwater", ref$conversion_globals) +
+                         missing_var(m, n$level) + comp(m, "residual"))
+    eta <- eta + sm$shift
+    v <- v + sm$var
   }
-  expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), eta, tolerance = 1e-12)
-  expect_equal(tau2_of(e1, i) - tau2_of(e0, i), v, tolerance = 1e-10)
+  expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i]), eta, tolerance = 1e-8)
+  expect_equal(tau2_of(e1, i) - tau2_of(e0, i), v, tolerance = 1e-8)
   expect_match(e1$conversion[i], "wet_mass->dry_mass.*; dry_mass->carbon")
 })
 
@@ -114,10 +119,10 @@ test_that("invertebrates and fish go to nitrogen and phosphorus with their model
       i <- row_of(id)
       n <- ref$conversion_nodes[conv_node(m, id), ]
       v_f <- n$path_var + missing_var(m, n$level) + comp(m, "residual") + comp(m, "habitat")
+      sm <- step_moments(m, n$path_intercept, v_f)
       # Dry mass in mg to the element in ug: x 1000.
-      expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i] * 1000), n$path_intercept,
-                   tolerance = 1e-12)
-      expect_equal(tau2_of(e1, i) - tau2_of(e0, i), v_f, tolerance = 1e-10)
+      expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i] * 1000), sm$shift, tolerance = 1e-8)
+      expect_equal(tau2_of(e1, i) - tau2_of(e0, i), sm$var, tolerance = 1e-8)
       expect_equal(e1$currency[i], el)
       expect_equal(e1$unit[i], "ug")
     }
@@ -132,11 +137,13 @@ test_that("invertebrates and fish go to nitrogen and phosphorus with their model
     i <- row_of("t16")
     eta <- 0
     for (mm in c("fish wet_mass_to_dry_mass", paste0("fish dry_mass_to_", el))) {
-      eta <- eta + ref$conversion_nodes$path_intercept[conv_node(mm, "t16")]
+      n <- ref$conversion_nodes[conv_node(mm, "t16"), ]
+      eta <- eta + step_moments(mm, n$path_intercept, n$path_var + missing_var(mm, n$level) +
+                                  comp(mm, "residual") + comp(mm, "habitat"))$shift
     }
     # The fish are in g: x 1e6 to ug.
     expect_equal(e0$unit[i], "g")
-    expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i] * 1e6), eta, tolerance = 1e-12)
+    expect_equal(log(e1$ind_median[i]) - log(e0$ind_median[i] * 1e6), eta, tolerance = 1e-8)
     expect_match(e1$conversion[i], paste0("wet_mass->dry_mass.*; dry_mass->", el))
     # Phytoplankton cells go through their carbon (version 0.7.0; see below);
     # adult amphibians are not converted.
@@ -150,7 +157,7 @@ test_that("invertebrates and fish go to nitrogen and phosphorus with their model
   # with their bones, have more of it than invertebrates.
   med <- function(m) {
     k <- ref$conversion_nodes$model == m & ref$conversion_nodes$level == "root"
-    exp(ref$conversion_nodes$path_intercept[k])
+    stats::plogis(ref$conversion_nodes$path_intercept[k])
   }
   expect_true(med("invertebrate dry_mass_to_phosphorus") < med("invertebrate dry_mass_to_nitrogen"))
   expect_true(med("fish dry_mass_to_phosphorus") > med("invertebrate dry_mass_to_phosphorus"))

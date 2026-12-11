@@ -18,6 +18,42 @@ prokaryote_kingdoms <- c("Monera", "Prokaryota", "Prokaryotae")
 cyanobacteria_phyla <- c("Cyanobacteriota", "Cyanobacteria", "Cyanophyta", "Cyanophycota",
                          "Cyanoprokaryota")
 main_ranks <- c("kingdom", "phylum", "class", "order", "family", "genus", "species")
+# Classes and phyla that contradict a broad group (version 0.8.0).
+invertebrate_chordate_classes <- c("Appendicularia", "Ascidiacea", "Leptocardii", "Thaliacea")
+non_fish_vertebrate_classes <- c("Amphibia", "Aves", "Crocodylia", "Mammalia", "Reptilia", "Squamata",
+                                 "Testudines")
+land_plant_phyla <- c("Anthocerotophyta", "Bryophyta", "Magnoliophyta", "Marchantiophyta",
+                      "Pinophyta", "Pteridophyta", "Tracheophyta")
+
+# Clear contradictions between the broad group of a taxon and its
+# classification (version 0.8.0): the rank and name that contradict it, or
+# NA. A rank that is missing contradicts nothing. Birds, mammals, reptiles
+# and tunicates are not fish, nor are vertebrates zooplankton or
+# macroinvertebrates; fungi, animals, land plants, archaea and bacteria other
+# than cyanobacteria are not phytoplankton.
+group_conflict <- function(group, kingdom, phylum, class) {
+  why <- rep(NA_character_, length(group))
+  add <- function(hit, text) {
+    i <- which(hit & is.na(why))
+    why[i] <<- text[i]
+  }
+  animal <- group %in% c("zooplankton", "macroinvertebrate", "fish", "amphibian")
+  invertebrate <- group %in% c("zooplankton", "macroinvertebrate")
+  prokaryote <- kingdom %in% c(bacteria_kingdoms, prokaryote_kingdoms)
+  add(animal & !is.na(kingdom) & kingdom != "Animalia", paste("kingdom", kingdom))
+  add(group %in% "fish" & !is.na(phylum) & phylum != "Chordata", paste("phylum", phylum))
+  add(group %in% "fish" & class %in% c(non_fish_vertebrate_classes, invertebrate_chordate_classes),
+      paste("class", class))
+  add(group %in% "amphibian" & !is.na(class) & class != "Amphibia", paste("class", class))
+  add(invertebrate & phylum %in% "Chordata" & !is.na(class) & !class %in% invertebrate_chordate_classes,
+      paste("class", class))
+  add(group %in% "phytoplankton" & kingdom %in% c("Animalia", "Fungi", "Viruses", archaea_kingdoms),
+      paste("kingdom", kingdom))
+  add(group %in% "phytoplankton" & phylum %in% land_plant_phyla, paste("phylum", phylum))
+  add(group %in% "phytoplankton" & prokaryote & !is.na(phylum) & !phylum %in% cyanobacteria_phyla,
+      paste("phylum", phylum))
+  why
+}
 length_unit_mm <- c(um = 0.001, mm = 1, cm = 10)
 length_type_levels <- c("body_length", "shell_length", "shell_height", "fork_length",
                         "total_length", "standard_length", "snout_vent_length")
@@ -422,6 +458,20 @@ estimate_biomass_columns <- c(
 #' Hrycik et al. (2024) for the same taxa; they are a fixed contrast in the
 #' model, and benthic invertebrates are predicted as population means.
 #'
+#' Some reference masses come from animals preserved in formalin and were
+#' not corrected for it: the wet masses of Hrycik et al. (2024), on which
+#' those of benthic invertebrates without lengths rest (5-10 % formalin,
+#' rinsed and blotted before weighing, and converted to dry mass with the
+#' factors of live animals), the dry masses of the crustacean zooplankton of
+#' Culver et al. (1985), with and without lengths (4 % formalin), and the
+#' length-mass relations of the box-corer samples of the CADSES lagoons (4 %
+#' formalin). In 4 % formalin, four estuarine invertebrates lost 13-37 % of
+#' their wet mass and 16-47 % of their dry mass in 90 days (Wetzel et al.
+#' 2005); in 10 % formaldehyde, the dry mass of four freshwater invertebrates
+#' did not change significantly (Leuven et al. 1985). These masses may thus
+#' be low, in some taxa by a third or more; Hrycik et al. (2024) judge the
+#' loss smaller than the errors of handling.
+#'
 #' @references
 #' Arranz I, Brucet S, Bartrons M, et al. (2022). Individual body mass and
 #' length dataset for over 12,000 fish from Iberian streams. *Data in Brief*,
@@ -438,12 +488,23 @@ estimate_biomass_columns <- c(
 #' for 37 Mekong River fish species of the 'Dai' fishery. Dryad.
 #' \doi{10.5061/dryad.dr7sqvb5h}
 #'
+#' Leuven RSEW, Brock TCM, van Druten HAM (1985). Effects of preservation on
+#' dry- and ash-free dry weight biomass of some common aquatic
+#' macro-invertebrates. *Hydrobiologia*, 127, 151-159.
+#' \doi{10.1007/BF00004193}
+#'
 #' NEON (National Ecological Observatory Network) (2026). Fish
 #' electrofishing, gill netting, and fyke netting counts (DP1.20107.001),
 #' RELEASE-2026. \doi{10.48443/s1e6-df79}
 #'
 #' Sprugel DG (1983). Correcting for bias in log-transformed allometric
 #' equations. *Ecology*, 64, 209-210.
+#'
+#' Wetzel MA, Leuchs H, Koop JHE (2005). Preservation effects on wet weight,
+#' dry weight, and ash-free dry weight biomass estimates of four common
+#' estuarine macro-invertebrates: no difference between ethanol and formalin.
+#' *Helgoland Marine Research*, 59, 206-213.
+#' \doi{10.1007/s10152-005-0220-z}
 #'
 #' The sources of the reference data are listed by [cite_sources()].
 #'
@@ -710,6 +771,17 @@ check_abundance_table <- function(abundance, tx, call = sys.call(-1)) {
   check_text_column(ab, "site", "abundance", call = call)
   check_text_column(ab, "taxon_id", "abundance", call = call)
   check_text_column(ab, "per", "abundance", call = call)
+  # `per` is the size of the sample, as in convert_abundance() (version 0.8.0:
+  # any text was taken, and "bananas" gave a biomass in mg/bananas).
+  per <- as_text(ab$per)
+  bad <- which(is.na(parse_basis(per)$dim))
+  if (length(bad) > 0L) {
+    abort_input(sprintf(paste("Column 'per' of `abundance` must give the size of the sample as a",
+                              "unit (%s), with or without a number before it (\"5 L\", \"0.25",
+                              "m2\"); check %s (%s)."),
+                        basis_units_text(), format_rows(bad),
+                        format_items(quote_items(unique(per[bad])))), rows = bad, call = call)
+  }
   check_numeric_column(ab, "abundance", lower = 0, allow_na = TRUE, arg = "abundance",
                        call = call)
   if ("date" %in% names(ab) && (is.list(ab$date) || !is.atomic(ab$date))) {
@@ -864,7 +936,7 @@ check_lengths_table <- function(lengths, tx, ab = NULL, call = sys.call(-1)) {
   }
   # One kind of length and one length type per unit and sample, and one mean.
   date <- if ("date" %in% names(ln)) as_text(ln$date) else rep(NA_character_, nl)
-  key <- paste(ln$taxon_id, ln$site, date, sep = "\u001f")
+  key <- paste(key_part(ln$taxon_id), key_part(ln$site), key_part(date), sep = "\u001f")
   mixed <- which(key %in% key[ind] & key %in% key[!ind])
   if (length(mixed) > 0L) {
     abort_input(sprintf(paste(
@@ -931,7 +1003,7 @@ group_lengths <- function(ln, origin) {
     return(list(groups = groups, ind = ind))
   }
   date <- if ("date" %in% names(ln)) as_text(ln$date) else rep(NA_character_, nrow(ln))
-  key <- paste(ln$taxon_id, ln$site, date, sep = "\u001f")
+  key <- paste(key_part(ln$taxon_id), key_part(ln$site), key_part(date), sep = "\u001f")
   gid <- match(key, unique(key))
   first <- !duplicated(gid)
   to_mm <- unname(length_unit_mm[as_text(ln$length_unit)])
@@ -1026,14 +1098,19 @@ resolve_rows <- function(ab, tx, lg) {
   }
   a_date <- if ("date" %in% names(ab)) as_text(ab$date) else rep(NA_character_, n)
   sep <- "\u001f"
-  g_key <- paste(g$taxon_id, g$site, g$date, g$source, sep = sep)
+  # A missing site or date in `lengths` stands for all of them; key_part()
+  # keeps it apart from a site or date called "NA".
+  g_key <- paste(key_part(g$taxon_id), key_part(g$site), key_part(g$date), key_part(g$source),
+                 sep = sep)
   choose <- rep(NA_integer_, n)
+  any_value <- key_part(rep(NA_character_, n))
   # From the least to the most specific: `taxa`, all the samples, the site in
   # all its dates, the sample.
-  keys <- list(paste(rows$taxon_id, NA, NA, "taxa", sep = sep),
-               paste(rows$taxon_id, NA, NA, "lengths", sep = sep),
-               paste(rows$taxon_id, rows$site, NA, "lengths", sep = sep),
-               paste(rows$taxon_id, rows$site, a_date, "lengths", sep = sep))
+  tid <- key_part(rows$taxon_id)
+  keys <- list(paste(tid, any_value, any_value, key_part("taxa"), sep = sep),
+               paste(tid, any_value, any_value, key_part("lengths"), sep = sep),
+               paste(tid, key_part(rows$site), any_value, key_part("lengths"), sep = sep),
+               paste(tid, key_part(rows$site), key_part(a_date), key_part("lengths"), sep = sep))
   for (k in keys) {
     m <- match(k, g_key)
     choose[!is.na(m)] <- m[!is.na(m)]
@@ -1130,7 +1207,7 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
                    stage_node = int, contrast = chr, match_level = chr, match_name = chr, n_reference = int,
                    sources = chr, length_used = num, length_type = chr, length_basis = chr,
                    length_cv = num, length_node = int, length_slope = num, xc = rep(0, n),
-                   offset = rep(0, n), eta = num, v_param = num, v_missing = num,
+                   offset = rep(0, n), eta = num, eta_point = num, v_param = num, v_missing = num,
                    v_population = num, v_source = num, corrections = chr, uncertainty = chr,
                    status = rep("not_estimated", n), reason = chr, note = chr,
                    stringsAsFactors = FALSE)
@@ -1163,11 +1240,22 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
     bact_root <- which(nodes$model == "bacterioplankton_cell" & nodes$level == "root")
     if (length(bact_root) != 1L) abort_internal("root of model bacterioplankton_cell not found")
   }
+  # A classification that contradicts the group (version 0.8.0) is not
+  # estimated: a bird given as a fish would get a fish mass from the root of
+  # the model.
+  conflict <- group_conflict(tx$broad_group[rows$ti], tx$kingdom[rows$ti], tx$phylum[rows$ti],
+                             tx$class[rows$ti])
   # Model and stage of each row.
   for (i in seq_len(n)) {
     d <- rows$domain[i]
     st <- rows$stage[i]
     has_len <- !is.na(rows$length_mm[i])
+    if (!is.na(conflict[i])) {
+      pr$method[i] <- if (has_len) "length" else "typical"
+      pr$reason[i] <- sprintf(paste("the classification (%s) is not of %s: check `broad_group` or the",
+                                    "classification in `taxa`"), conflict[i], tx$broad_group[rows$ti[i]])
+      next
+    }
     if (d == "bacterioplankton") {
       # Bacterioplankton (version 0.7.0): the mean cell volume of the sample
       # when given, taken as known; otherwise the typical cell volume of
@@ -1427,10 +1515,20 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
       pr$note[i] <- append_note(pr$note[i], lineage_note(lin, nodes$path[jj], nodes$level[jj]))
     }
   }
-  # Linear predictor and variances.
+  # Linear predictor and variances. The models with global parameters
+  # (version 0.8.0: stage groups, contrasts, sources) give the variance of the
+  # path given them plus that of the global part of the prediction (q'Gq; see
+  # model_globals()).
+  glob <- new.env(parent = emptyenv())
+  globals_of <- function(m) {
+    if (!exists(m, envir = glob, inherits = FALSE)) assign(m, model_globals(reference$globals, m), envir = glob)
+    get(m, envir = glob, inherits = FALSE)
+  }
   for (i in which(!is.na(pr$node))) {
     j <- pr$node[i]
     m <- pr$model[i]
+    gm <- globals_of(m)
+    g_terms <- character(0)
     lv <- strsplit(models$levels[models$model == m], ",")[[1]]
     typical <- pr$method[i] == "typical_length"
     lwr <- pr$method[i] %in% c("length", "typical_length")
@@ -1449,7 +1547,7 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
     }
     xc <- if (lwr) log(pr$length_used[i]) - lt_row$centre else 0
     eta <- nodes$path_intercept[j] + pr$offset[i]
-    vp <- nodes$path_var[j]
+    vp <- if (is.null(gm)) nodes$path_var[j] else nodes$path_var_cond[j]
     if (lwr) {
       eta <- eta + nodes$path_slope[j] * xc
       vp <- vp + 2 * xc * nodes$path_cov[j] + xc^2 * nodes$path_var_slope[j]
@@ -1470,28 +1568,32 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
     if (!is.na(pr$stage_used[i])) {
       sg <- sub(" (assumed)", "", pr$stage_used[i], fixed = TRUE)
       # Copepods are in the group of the other invertebrates; their
-      # copepodites and nauplii add a fixed contrast, with its variance and
-      # twice its covariance with the path of the node.
+      # copepodites and nauplii add a fixed contrast. The stage effect and the
+      # contrast enter the variance through the global parameters.
       ck <- if (startsWith(sg, "copepod_")) unname(copepod_contrast[sg]) else NA_character_
       if (startsWith(sg, "copepod_")) sg <- "non_insect"
       ks <- which(nodes$model == m & nodes$level == "stage" & nodes$node == sg)
       if (length(ks) == 1L) {
         pr$stage_node[i] <- ks
         eta <- eta + nodes$effect[ks]
-        vp <- vp + nodes$effect_var[ks]
+        g_terms <- c(g_terms, paste("stage", sg))
       } else if (any(nodes$model == m & nodes$level == "stage")) {
         abort_internal(sprintf("stage group %s is not in the model %s", sg, m))
       }
       if (!is.na(ck)) {
         fx <- reference$fixed[reference$fixed$model == m & reference$fixed$term == paste0("c_", ck), ]
-        cc <- paste0("contrast_cov_", ck)
-        if (nrow(fx) != 1L || !cc %in% names(nodes)) {
+        if (nrow(fx) != 1L) {
           abort_internal(sprintf("contrast %s is not in the model %s", ck, m))
         }
         pr$contrast[i] <- ck
         eta <- eta + fx$estimate
-        vp <- vp + fx$se^2 + 2 * nodes[[cc]][j]
+        g_terms <- c(g_terms, paste("contrast", ck))
       }
+    }
+    if (!is.null(gm)) {
+      vp <- vp + global_var(prediction_loadings(nodes, j, gm, g_terms), gm)
+    } else if (length(g_terms)) {
+      abort_internal(sprintf("model %s has a stage effect or a contrast but no global parameters", m))
     }
     corr <- character(0)
     v_len_pop <- 0
@@ -1530,13 +1632,44 @@ predict_unique_rows <- function(rows, tx, reference, bias_correction, extrapolat
         corr <- c(corr, "lognormal")
       }
     }
+    v_pop <- comp_value(m, "residual", "intercept") + comp_value(m, "equation", "intercept") +
+      comp_value(m, "population", "intercept") + v_len_pop
+    v_src <- comp_value(m, "source", "intercept") + comp_value(m, "study", "intercept")
+    if (lwr && basis[i] == "individuals") {
+      # Measured individuals (version 0.8.0): the slope of the relation is
+      # uncertain, so the mean mass is the mean of the masses of their
+      # lengths, sum w exp(a + b x + v(x) / 2), and not that of the length of
+      # their mean mass under the estimated slope; the variance of its log is
+      # that at the mean log length weighted by mass (delta method). The
+      # simulations draw the slope with each length (`eta_point` keeps the log
+      # mean mass at the estimated slope, from which they start).
+      v <- ind[ind$group == rows$length_group[i], , drop = FALSE]
+      xi <- log(v$length_mm) - lt_row$centre
+      w <- v$n / sum(v$n)
+      var_at <- function(x) {
+        vx <- nodes$path_var[j] + 2 * x * nodes$path_cov[j] + x^2 * nodes$path_var_slope[j]
+        for (l in miss) {
+          vx <- vx + comp_value(m, l, "intercept") + 2 * x * comp_value(m, l, "intercept_slope") +
+            x^2 * comp_value(m, l, "slope")
+        }
+        vx
+      }
+      base <- eta - b * xc
+      lt_exact <- log(w) + base + b * xi + (var_at(xi) + v_pop + v_src) / 2
+      log_mean <- max(lt_exact) + log(sum(exp(lt_exact - max(lt_exact))))
+      om <- w * exp(b * (xi - max(xi)))
+      xbar <- sum(om * xi) / sum(om)
+      vp <- nodes$path_var[j] + 2 * xbar * nodes$path_cov[j] + xbar^2 * nodes$path_var_slope[j]
+      vm <- var_at(xbar) - vp
+      pr$eta_point[i] <- eta
+      eta <- log_mean - (vp + vm + v_pop + v_src) / 2
+    }
     pr$xc[i] <- xc
     pr$eta[i] <- eta
     pr$v_param[i] <- vp
     pr$v_missing[i] <- vm
-    pr$v_population[i] <- comp_value(m, "residual", "intercept") + comp_value(m, "equation", "intercept") +
-      comp_value(m, "population", "intercept") + v_len_pop
-    pr$v_source[i] <- comp_value(m, "source", "intercept") + comp_value(m, "study", "intercept")
+    pr$v_population[i] <- v_pop
+    pr$v_source[i] <- v_src
     pr$corrections[i] <- if (length(corr)) paste(corr, collapse = "; ") else NA_character_
     has_src <- any(comps$model == m & comps$level %in% c("source", "study"))
     pr$uncertainty[i] <- paste(c("parameter", if (length(miss) || length(length_missing_keys[[i]]))
@@ -1710,6 +1843,21 @@ assemble_estimates <- function(ab, tx, rows, pred, level, reference) {
   out
 }
 
+# Counts of the rows of `estimates` by status, method, level and reason;
+# computed again after every conversion (version 0.8.0), so that they describe
+# the rows returned.
+estimate_diagnostics <- function(estimates) {
+  st <- estimates$status
+  by_ml <- as.data.frame(table(method = estimates$method[st == "estimated"],
+                               match_level = factor(estimates$match_level[st == "estimated"],
+                                                    levels = c(rev(main_ranks), "root"))),
+                         stringsAsFactors = FALSE)
+  list(n_rows = nrow(estimates), n_estimated = sum(st == "estimated"),
+       by_method_level = by_ml[by_ml$Freq > 0, ],
+       reasons = as.data.frame(table(reason = estimates$reason[st != "estimated"]),
+                               stringsAsFactors = FALSE))
+}
+
 new_bmassa_estimate <- function(estimates, rows, pred, reference, lineage, settings,
                                 lengths_ind = NULL) {
   pr <- pred$pred
@@ -1723,21 +1871,11 @@ new_bmassa_estimate <- function(estimates, rows, pred, reference, lineage, setti
                     length_group = rows$length_group, node = pr$node, stage_node = pr$stage_node,
                     contrast = pr$contrast, cells_per_unit = rows$cells_per_unit,
                     length_node = pr$length_node, length_slope = pr$length_slope,
-                    xc = pr$xc, offset = pr$offset, eta = pr$eta, v_param = pr$v_param, v_missing = pr$v_missing,
+                    xc = pr$xc, offset = pr$offset, eta = pr$eta, eta_point = pr$eta_point,
+                    v_param = pr$v_param, v_missing = pr$v_missing,
                     v_population = pr$v_population, v_source = pr$v_source,
                     stringsAsFactors = FALSE)
-  st <- estimates$status
-  diagnostics <- list(
-    n_rows = nrow(estimates),
-    n_estimated = sum(st == "estimated"),
-    by_method_level = as.data.frame(table(method = estimates$method[st == "estimated"],
-                                          match_level = factor(estimates$match_level[st == "estimated"],
-                                                               levels = c(rev(main_ranks), "root"))),
-                                    stringsAsFactors = FALSE),
-    reasons = as.data.frame(table(reason = estimates$reason[st != "estimated"]),
-                            stringsAsFactors = FALSE)
-  )
-  diagnostics$by_method_level <- diagnostics$by_method_level[diagnostics$by_method_level$Freq > 0, ]
+  diagnostics <- estimate_diagnostics(estimates)
   if (is.null(lengths_ind)) lengths_ind <- data.frame(group = integer(0), length_mm = numeric(0),
                                                        n = numeric(0))
   structure(list(estimates = estimates, settings = settings, diagnostics = diagnostics,

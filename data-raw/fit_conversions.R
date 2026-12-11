@@ -5,12 +5,16 @@
 #   conversion_nodes.csv       one row per model and node, as model_nodes.csv
 #   conversion_components.csv  variance components by model and level
 #   conversion_fixed.csv       fixed effects
+#   conversion_globals.csv     from version 0.8.0, the habitat levels of each
+#                              model with their covariance (as model_globals.csv)
 #   conversion_used.csv        the factors used by each fitted model
 #   conversion_screening.csv   the energy densities left out by the screening, and why
 #   conversion_fit_log.md      what was fitted, and diagnostics
 # A model per pair of currencies and domain (and, from version 0.6.0, for the
-# tadpoles apart: domain "amphibian_larva"): y = ln of the factor (a mass
-# ratio, or J/ug for energy); a fixed intercept; random intercepts of each nested
+# tadpoles apart: domain "amphibian_larva"): y = ln of the factor (J/ug for
+# energy, and the ratios that are not fractions) or, from version 0.8.0, its
+# logit (the fractions: mass ratios of a part of the organism to a whole that
+# contains it, so that their predictions stay below 1); a fixed intercept; random intercepts of each nested
 # taxonomic level that splits the data and of habitat (freshwater, marine,
 # transitional) when two or more habitats have 10 or more factors. No effect
 # of source (decision of 2026-11-06; see fit_one()). The functions are those
@@ -95,8 +99,16 @@ bad <- unlist(lapply(by_sample, function(s) {
 }), use.names = FALSE)
 drop_ids(unique(bad), 2, "inconsistent with another energy density of the same material")
 
+# Fractions on the logit scale, the other factors on the log scale (version
+# 0.8.0; conversion_scale() in fit_models.R): a fraction fitted on the log
+# scale had a lognormal prediction, which exceeds 1 (AFDM above the dry mass
+# in 16-41 % of the draws of the invertebrates and fish of example_survey).
+logit_pair <- conversion_scale(u$pair) == "logit"
+stopifnot(all(u$factor[logit_pair] > 0 & u$factor[logit_pair] < 1))
+y <- log(u$factor)
+y[logit_pair] <- stats::qlogis(u$factor[logit_pair])
 d <- data.frame(record_id = u$conversion_id, source_id = u$source_id, taxon = u$taxon, pair = u$pair,
-                habitat = u$habitat, stage = "unspecified", y = log(u$factor), stringsAsFactors = FALSE)
+                habitat = u$habitat, stage = "unspecified", y = y, stringsAsFactors = FALSE)
 d <- add_lineage(d, rt)
 stopifnot(attr(d, "lost") == 0)
 # Tadpoles (decision of 2026-11-09): their factors form models of their own,
@@ -159,7 +171,7 @@ fit_one <- function(x) {
                              })
   list(fit = fit, x = x, levels = levels, opt = opt, warn = warn)
 }
-out <- list(nodes = list(), components = list(), fixed = list())
+out <- list(nodes = list(), components = list(), fixed = list(), globals = list())
 used <- list()
 for (m in sort(fit_these)) {
   x <- d[d$model == m, ]
@@ -188,18 +200,30 @@ for (m in sort(fit_these)) {
   vv <- stats::setNames(v$value, v$level)
   pop <- sum(vv[intersect(names(vv), c("residual", "source"))])
   below <- rev(cumsum(rev(vv[levels])))
-  fac <- exp(1.96 * sqrt(pop + c(below[-1], 0)))
   ctx <- tabs$nodes[tabs$nodes$level == "habitat", ]
   energy_model <- sub("^[a-z_]+ ", "", m) %in% energy_pairs
-  say("- **%s**: %d factors of %d species nodes (%s); levels %s%s; median %s %.3g; SD (ln): %s; 95 %% factor (x/÷) for a new population by the lowest level known: %s%s%s%s.",
+  logit_model <- conversion_scale(m) == "logit"
+  sd_new <- sqrt(pop + c(below[-1], 0))
+  # Spread of a new population: x/÷ factor on the log scale, or 95 % range of
+  # the fraction at the median of the model on the logit scale.
+  spread <- if (logit_model) {
+    sprintf("%s %.3f-%.3f", rev(levels), rev(stats::plogis(stats::median(x$y) - 1.96 * sd_new)),
+            rev(stats::plogis(stats::median(x$y) + 1.96 * sd_new)))
+  } else {
+    sprintf("%s %.2f", rev(levels), rev(exp(1.96 * sd_new)))
+  }
+  say("- **%s**: %d factors of %d species nodes (%s); levels %s%s; median %s %.3g; SD (%s): %s; %s for a new population by the lowest level known: %s%s%s%s.",
       m, nrow(x), length(unique(node_path(x, "species"))),
       paste(sprintf("%s %d", names(table(x$source_id)), as.integer(table(x$source_id))), collapse = ", "),
       paste(levels, collapse = ", "),
       if (length(opt$context)) paste0("; plus ", paste(opt$context, collapse = ", ")) else "",
       if (energy_model) "(J/mg)" else "factor",
-      exp(stats::median(x$y)) * if (energy_model) 1000 else 1,
+      (if (logit_model) stats::plogis(stats::median(x$y)) else exp(stats::median(x$y))) *
+        if (energy_model) 1000 else 1,
+      if (logit_model) "logit" else "ln",
       paste(sprintf("%s %.2f", v$level, v$sd_cor), collapse = ", "),
-      paste(sprintf("%s %.2f", rev(levels), rev(fac)), collapse = ", "),
+      if (logit_model) "95 % range of the factor at the median of the model" else "95 % factor (x/÷)",
+      paste(spread, collapse = ", "),
       if (nrow(ctx)) paste0("; habitat effects (ln) ", paste(sprintf("%s %.2f", ctx$node, ctx$effect), collapse = ", ")) else "",
       if (n_resid) sprintf("; %d values with standardized residual beyond 4 left out and the model refitted", n_resid) else "",
       if (length(warn)) paste0(" (", paste(unique(warn), collapse = "; "), ")") else "")
@@ -234,11 +258,13 @@ say("- Values left out are listed in `conversion_screening.csv`.")
 nodes <- do.call(rbind, out$nodes)
 components <- do.call(rbind, out$components)
 fixed <- do.call(rbind, out$fixed)
+globals <- do.call(rbind, out$globals)
 used <- do.call(rbind, used)
-rownames(nodes) <- rownames(components) <- rownames(fixed) <- rownames(used) <- NULL
+rownames(nodes) <- rownames(components) <- rownames(fixed) <- rownames(used) <- rownames(globals) <- NULL
 write.csv(nodes, file.path(out_dir, "conversion_nodes.csv"), row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(components, file.path(out_dir, "conversion_components.csv"), row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(fixed, file.path(out_dir, "conversion_fixed.csv"), row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(globals, file.path(out_dir, "conversion_globals.csv"), row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(used, file.path(out_dir, "conversion_used.csv"), row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(scr, file.path(out_dir, "conversion_screening.csv"), row.names = FALSE, fileEncoding = "UTF-8")
 writeLines(log_lines, file.path(out_dir, "conversion_fit_log.md"), useBytes = TRUE)

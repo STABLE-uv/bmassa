@@ -308,14 +308,33 @@ colxr_url <- function(name, hints, rank) {
                                      sep = "=", collapse = "&"))
 }
 
-# Answers for a set of URLs, from this session's memory or from the API.
+# Answers for a set of URLs, from this session's memory or from the API. Only
+# the answers that read as JSON are kept (version 0.8.0): a broken answer (an
+# error page with status 200) is returned once, so that it fails, and asked
+# for again in the next call.
 colxr_get <- function(urls) {
   new <- unique(urls[!vapply(urls, exists, logical(1), envir = colxr_memory, inherits = FALSE)])
+  fresh <- character(0)
   if (length(new)) {
     body <- colxr_fetch(new)
-    for (k in seq_along(new)) assign(new[k], body[k], envir = colxr_memory)
+    for (k in seq_along(new)) remember_colxr(new[k], body[k])
+    fresh <- stats::setNames(body, new)
   }
-  vapply(urls, get, character(1), envir = colxr_memory, inherits = FALSE, USE.NAMES = FALSE)
+  vapply(urls, function(u) {
+    if (exists(u, envir = colxr_memory, inherits = FALSE)) get(u, envir = colxr_memory, inherits = FALSE) else
+      fresh[[u]]
+  }, character(1), USE.NAMES = FALSE)
+}
+
+# Keep an answer for the session if it reads as JSON.
+remember_colxr <- function(url, body) {
+  ok <- !is.na(body) &&
+    isTRUE(tryCatch({
+      jsonlite::fromJSON(body, simplifyVector = FALSE)
+      TRUE
+    }, error = function(e) FALSE))
+  if (ok) assign(url, body, envir = colxr_memory)
+  invisible(ok)
 }
 
 # Fetch the URLs, four at a time, with up to two retries of those that fail
@@ -345,6 +364,8 @@ colxr_fetch <- function(urls, tries = 3L, wait = 2) {
     if (!length(todo)) break
   }
   if (length(todo)) {
+    # The answers received are kept, as the message says.
+    for (k in setdiff(seq_along(urls), todo)) remember_colxr(urls[k], st$body[k])
     codes <- unique(st$status[todo])
     abort_network(sprintf(paste(
       "Could not get answers from the GBIF name-matching service (%s) for %d of %d queries",
@@ -494,14 +515,16 @@ usage_acceptable <- function(a, target, form, group) {
     return(FALSE)
   }
   k <- cls[["KINGDOM"]]
+  # No match whose classification contradicts the group (version 0.8.0; see
+  # group_conflict()): a bird is not a fish, nor an oak phytoplankton.
+  clash <- !is.na(group_conflict(group, k, cls[["PHYLUM"]], cls[["CLASS"]]))
   ok_group <- switch(group,
-    phytoplankton = !is.na(k) && k != "Animalia",
+    phytoplankton = !is.na(k) && !clash,
     bacterioplankton = a$domain %in% c("Bacteria", "Archaea") ||
       k %in% c(bacteria_kingdoms, archaea_kingdoms, prokaryote_kingdoms),
-    fish = identical(k, "Animalia") && identical(cls[["PHYLUM"]], "Chordata") &&
-      !identical(cls[["CLASS"]], "Amphibia"),
+    fish = identical(k, "Animalia") && identical(cls[["PHYLUM"]], "Chordata") && !clash,
     amphibian = identical(cls[["CLASS"]], "Amphibia"),
-    identical(k, "Animalia"))
+    identical(k, "Animalia") && !clash)
   if (!ok_group) return(FALSE)
   if (a$status %in% c("AMBIGUOUS_SYNONYM", "MISAPPLIED")) {
     return(!is.na(a$accepted_name) &&

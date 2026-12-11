@@ -563,7 +563,7 @@ studies of a second fit with that effect is the part of a new study, shared
 by all the rows in the totals: in cross-validation, the equations of a study
 left out deviate together); conversion factors with nested random intercepts
 and a crossed effect of habitat, without an effect of source (one to four
-sources in most models, nine to eleven in those of carbon, nitrogen and
+sources in most models, ten to twelve in those of carbon, nitrogen and
 phosphorus of invertebrates; in most, most of the factors come from the data
 bank of Brey et al. 2010, which compiles many studies); and the plankton
 models without taxonomy (bacterioplankton and the C:N and C:P of lake seston)
@@ -575,7 +575,8 @@ the simulation of totals needs), and predicts with base R.
 In cross-validation (scripts in `dev/validation/` of the source repository),
 the 95 % intervals covered 92-97 % of new populations of species in the
 reference and 94-97 % of species left out, in the eight models of version
-0.4.0 (the models of tadpoles of version 0.6.0, from one study, were not
+0.4.0 (the model of invertebrates without lengths again in version 0.8.0;
+the models of tadpoles of version 0.6.0, from one study, were not
 cross-validated). The median
 width of the interval for a new population of a species of the reference
 was:
@@ -586,8 +587,8 @@ was:
 | Amphibians, length-mass | 1.8 |
 | Invertebrates, length-mass | 3.3 |
 | Amphibians, adult masses | 6.6 |
+| Invertebrates, dry mass without lengths | 7.5 |
 | Fish, mean mass of populations without lengths | 8.1 |
-| Invertebrates, dry mass without lengths | 13 |
 | Phytoplankton, cell biovolume | 20 |
 | Phytoplankton, natural-unit biovolume | 38 |
 

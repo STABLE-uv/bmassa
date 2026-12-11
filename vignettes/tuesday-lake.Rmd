@@ -132,11 +132,13 @@ c(compared = nrow(e), inside_95 = mean(e$inside))
 
 `inside_95` is the share of the measured masses inside the 95 % prediction
 interval, `median_ratio` the median of predicted over measured, and
-`width_95` the median ratio of the upper to the lower limit. About nine in
-ten measured masses fall inside the intervals. The intervals are wide,
-because without lengths a taxon is predicted from the typical masses of its
-species or relatives: they say how much a mass of an unmeasured population
-can differ from the typical one.
+`width_95` the median ratio of the upper to the lower limit. About 85 % of
+the measured masses fall inside the intervals, fewer than the 95 % expected:
+92 % in the phytoplankton and all in the copepods and *Chaoborus*, but only
+68 % in the rotifers and five of seven in the cladocerans. The intervals are
+wide, because without lengths a taxon is predicted from the typical masses
+of its species or relatives: they say how much a mass of an unmeasured
+population can differ from the typical one.
 
 ```{r plot, fig.width = 7, fig.height = 5, fig.alt = "Measured mean individual mass of each taxon of Tuesday Lake against the median predicted by bmassa, in µg on log scales, with the 95 % prediction intervals; most points lie close to the line of equality and inside their intervals"}
 col <- c(phytoplankton = "#1b9e77", rotifers = "#d95f02", cladocerans = "#7570b3",
@@ -159,16 +161,21 @@ out <- e[!e$inside, c("site", "taxon_id", "group", "M_ug", "ind_median", "ind_lo
 out[order(abs(log(out$ind_median / out$M_ug)), decreasing = TRUE), ]
 ```
 
-Most are colonial algae (*Chrysosphaerella*, *Dinobryon*, *Gloeocystis*,
+The algae are colonial (*Chrysosphaerella*, *Dinobryon*, *Gloeocystis*,
 *Synedra*), measured whole, whose natural units in the reference are single
 cells or small groups: `cells_per_unit` in `taxa` gives the cells of a
-colony counted whole. The *Keratella* are predicted heavier than measured,
-like the rotifers in general, and the copepods about twice as heavy: taken
-as adults, a count that includes copepodites is overestimated (as
-copepodites, with `life_stage = "copepodite"`, most come out lighter than
-measured, and their measured means lie between the two). The largemouth bass
-of 1986, introduced adults, are much heavier than the fish of the reference
-without lengths.
+colony counted whole. The rotifers outside their intervals (*Keratella*,
+*Kellicottia*, *Conochilus*, *Ploesoma*) are predicted 10 to 27 times as
+heavy as measured, and the rotifers in general about four times (median):
+those of Tuesday Lake are much lighter than those of the reference. The
+cladocerans *Bosmina* and *Diaphanosoma* of 1984 are predicted about ten
+times as heavy as measured, about the ratio of wet to dry mass, so their
+masses in *cheddar* may be dry masses. The copepods come out about twice as
+heavy: taken as adults, a count that includes copepodites is overestimated
+(as copepodites, with `life_stage = "copepodite"`, most come out lighter
+than measured, and their measured means lie between the two). The largemouth
+bass of 1986, introduced adults, are much heavier than the fish of the
+reference without lengths.
 
 ## Biomass: measured against predicted totals
 
@@ -185,11 +192,15 @@ tot$inside <- tot$B >= tot$biomass_lower & tot$B <= tot$biomass_upper
 tot[, c("site", "group", "B", "biomass_median", "biomass_lower", "biomass_upper", "inside")]
 ```
 
-The measured biomass of every group falls inside the interval of its total
-in both years, except that of the fish in 1986, the bass. The intervals of
-the totals are narrower, relative to the estimate, than those of single taxa
-when the group has many taxa with independent errors (the phytoplankton), and
-as wide when one taxon makes the group (*Chaoborus*).
+The measured biomass of the phytoplankton, the copepods and *Chaoborus*
+falls inside the interval of its total in both years, and that of the
+cladocerans and the fish in one of them. The biomass of the rotifers, in
+both years, and that of the cladocerans in 1984 fall below their intervals,
+like their masses above; that of the fish in 1986, the bass, falls above.
+The intervals of the totals are narrower, relative to the estimate, than
+those of single taxa when the group has many taxa with independent errors
+(the phytoplankton), and as wide when one taxon makes the group
+(*Chaoborus*).
 
 ## Cross-validation of the models
 

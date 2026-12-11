@@ -27,8 +27,12 @@
 #               effects of the invertebrate typical-mass model
 #   components  variance components by model and level
 #   fixed       fixed effects
+#   globals     from version 0.8.0, the global parameters of each model (fixed
+#               contrasts and levels of the crossed effects of stage group and
+#               source) with their covariance; the nodes have their loadings
+#               on them and the variances of their paths given them
 #   conversion_models, conversion_nodes, conversion_components,
-#               conversion_fixed
+#               conversion_fixed, conversion_globals
 #               the models of the conversion factors between mass currencies,
 #               and from them to energy, of invertebrates and fish, and from
 #               dry mass to carbon, nitrogen and phosphorus of tadpoles
@@ -64,6 +68,7 @@ rd <- function(f) read.csv(file.path(out_dir, f), stringsAsFactors = FALSE, enco
 nodes <- rd("model_nodes.csv")
 components <- rd("model_components.csv")
 fixed <- rd("model_fixed.csv")
+globals <- rd("model_globals.csv")
 dat <- read_model_data()
 lf <- rd("lwr_fitted.csv")
 colv <- rd("colxr_version.csv")
@@ -189,6 +194,7 @@ nodes$col_id <- node_col_id(nodes)
 cn <- rd("conversion_nodes.csv")
 cc <- rd("conversion_components.csv")
 cf <- rd("conversion_fixed.csv")
+cg <- rd("conversion_globals.csv")
 mass_cur <- c("wet_mass", "dry_mass", "afdm", "carbon")
 pair <- sub("^[a-z_]+ ", "", unique(cn$model))
 conv_domains <- c("invertebrate", "fish", "amphibian_larva")
@@ -199,6 +205,8 @@ conv_keep <- unique(cn$model)[sub(" .*$", "", unique(cn$model)) %in% conv_domain
 cn <- cn[cn$model %in% conv_keep, ]
 cc <- cc[cc$model %in% conv_keep, ]
 cf <- cf[cf$model %in% conv_keep, ]
+cg <- cg[cg$model %in% conv_keep, ]
+rownames(cg) <- NULL
 conversion_models <- data.frame(
   model = sort(conv_keep), domain = sub(" .*$", "", sort(conv_keep)),
   from = sub("_to_.*$", "", sub("^[a-z_]+ ", "", sort(conv_keep))),
@@ -209,6 +217,7 @@ conversion_models <- data.frame(
   context = vapply(sort(conv_keep), function(m) {
     paste(intersect(c("habitat", "source"), cc$level[cc$model == m]), collapse = ",")
   }, character(1)),
+  scale = conversion_scale(sort(conv_keep)),
   stringsAsFactors = FALSE)
 rownames(conversion_models) <- NULL
 # Sources below each node, from the factors used in the fits (listed by
@@ -293,7 +302,7 @@ bnode$level <- "root"
 bnode$node <- bnode$path <- "all"
 bnode$n_units <- bcv$n_values
 bnode$path_intercept <- bnode$effect <- bcv$intercept
-bnode$path_var <- bcv$var_intercept
+bnode$path_var <- bnode$path_var_cond <- bcv$var_intercept
 bnode$sources <- bcv$sources
 nodes <- rbind(nodes, bnode)
 rownames(nodes) <- NULL
@@ -382,10 +391,34 @@ colonial_genera <- read.csv(file.path(out_dir, "kremer_colonial_genera.csv"),
                             stringsAsFactors = FALSE)$genus
 stopifnot(length(colonial_genera) > 0, !anyNA(colonial_genera))
 
+# Global parameters (version 0.8.0): every model with them has its nodes with
+# loadings of the right length; in the other models the variances given them
+# are the marginal ones, left empty (the package uses `path_var` and
+# `parent_cov`).
+cond_only <- function(nd, g) {
+  tree <- nd$level %in% c("root", levels_all)
+  for (m in unique(nd$model)) {
+    k <- which(nd$model == m & tree)
+    n_glob <- sum(g$model == m)
+    if (n_glob) {
+      stopifnot(!anyNA(nd$globals[k]), !anyNA(nd$path_var_cond[k]),
+                all(lengths(strsplit(nd$globals[k], ";", fixed = TRUE)) == n_glob),
+                all(lengths(strsplit(g$cov[g$model == m], ";", fixed = TRUE)) == n_glob))
+    } else {
+      stopifnot(all(is.na(nd$globals[k])),
+                isTRUE(all.equal(nd$path_var_cond[k], nd$path_var[k])) || all(is.na(nd$path_var_cond[k])))
+      nd$path_var_cond[nd$model == m] <- NA_real_
+      nd$parent_cov_cond[nd$model == m] <- NA_real_
+    }
+  }
+  nd
+}
+nodes <- cond_only(nodes, globals)
+conversion_nodes <- cond_only(conversion_nodes, cg)
 ref_tables <- list(models = models, lwr_types = lwr_types, nodes = nodes,
-                   components = components, fixed = fixed,
+                   components = components, fixed = fixed, globals = globals,
                    conversion_models = conversion_models, conversion_nodes = conversion_nodes,
-                   conversion_components = cc, conversion_fixed = cf,
+                   conversion_components = cc, conversion_fixed = cf, conversion_globals = cg,
                    carbon_equations = carbon_equations, plankton_models = plankton_models,
                    colonial_genera = colonial_genera, sources = sources, info = info)
 usethis::use_data(ref_tables, internal = TRUE, overwrite = TRUE, compress = "xz")

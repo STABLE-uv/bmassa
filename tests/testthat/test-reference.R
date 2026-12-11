@@ -4,9 +4,10 @@ ref <- get_reference()
 
 test_that("the reference has its tables and versions", {
   expect_s3_class(ref, "bmassa_reference")
-  expect_named(ref, c("models", "lwr_types", "nodes", "components", "fixed", "conversion_models",
-                      "conversion_nodes", "conversion_components", "conversion_fixed",
-                      "carbon_equations", "plankton_models", "colonial_genera", "sources", "info"))
+  expect_named(ref, c("models", "lwr_types", "nodes", "components", "fixed", "globals",
+                      "conversion_models", "conversion_nodes", "conversion_components",
+                      "conversion_fixed", "conversion_globals", "carbon_equations", "plankton_models",
+                      "colonial_genera", "sources", "info"))
   pm <- ref$plankton_models
   expect_identical(paste(pm$group, pm$model),
                    c(paste("bacterioplankton", c("cell_volume", "carbon_volume", "c_to_n", "c_to_p")),

@@ -171,6 +171,7 @@ summarize_size.bmassa_estimate <- function(data, by = "site", size = "mass", bre
                                            level = 0.95, n_draws = 1000, na_rm = FALSE,
                                            seed = NULL, ...) {
   check_dots_empty(...)
+  check_estimate_version(data)
   check_by(by)
   check_choice(size, size_levels)
   breaks <- check_breaks(breaks)
@@ -232,9 +233,9 @@ summarize_size.bmassa_estimate <- function(data, by = "site", size = "mass", bre
   ld <- NULL
   if (use_draws && length(drawn) > 0L) {
     ld <- if (is.null(seed)) {
-      draw_log_mass(data, drawn, n_draws, "shared", NULL)
+      draw_log_mass(data, drawn, n_draws, "shared", NULL, slope_dev = TRUE)
     } else {
-      withr::with_seed(seed, draw_log_mass(data, drawn, n_draws, "shared", NULL))
+      withr::with_seed(seed, draw_log_mass(data, drawn, n_draws, "shared", NULL, slope_dev = TRUE))
     }
   }
   p <- c((1 - level) / 2, 1 - (1 - level) / 2)
@@ -271,7 +272,24 @@ summarize_size.bmassa_estimate <- function(data, by = "site", size = "mass", bre
     # Log shifts of the masses of the rows in each draw (columns), or none.
     shift <- if (is.null(ld)) NULL else
       t(ld[, match(cg$row, drawn), drop = FALSE]) - log(e$ind_median[cg$row])
-    out <- size_indicators(cg, a_c, shift, size, bounds, log(e$ind_median[cg$row]), p)
+    # Measured lengths (version 0.8.0): the masses of the individuals relative
+    # to the mean mass of their row at the slope of each draw, so that the
+    # shape of the size structure is as uncertain as the slope.
+    q <- NULL
+    meas <- which(cg$kind == "measured")
+    if (!is.null(ld) && length(meas)) {
+      dB <- attr(ld, "slope_dev")
+      q <- matrix(cg$logq, nrow = nrow(cg), ncol = n_draws)
+      for (rr in unique(cg$row[meas])) {
+        k <- meas[cg$row[meas] == rr]
+        bd <- cg$slope[k[1]] + dB[, match(rr, drawn)]
+        ub <- outer(cg$u[k], bd)
+        lw <- ub + log(cg$share[k])
+        mx <- apply(lw, 2L, max)
+        q[k, ] <- ub - rep(mx + log(colSums(exp(lw - rep(mx, each = length(k))))), each = length(k))
+      }
+    }
+    out <- size_indicators(cg, a_c, shift, size, bounds, log(e$ind_median[cg$row]), p, logq = q)
     res[g, c("mean_size", "mean_size_lower", "mean_size_upper")] <- out$mean
     res[g, c("median_size", "median_size_lower", "median_size_upper")] <- out$median
     if (nb > 0L) cls[g, , ] <- out$classes
@@ -376,8 +394,8 @@ print.bmassa_size <- function(x, ...) {
 # `kind` the origin of the sizes.
 size_components <- function(data, r, size) {
   empty <- data.frame(row = integer(0), mu = numeric(0), sigma = numeric(0), share = numeric(0),
-                      tilt = numeric(0), logq = numeric(0), kind = character(0),
-                      stringsAsFactors = FALSE)
+                      tilt = numeric(0), logq = numeric(0), kind = character(0), slope = numeric(0),
+                      u = numeric(0), stringsAsFactors = FALSE)
   if (length(r) == 0L) {
     return(empty)
   }
@@ -400,7 +418,7 @@ size_components <- function(data, r, size) {
   if (any(single)) {
     parts[[2]] <- data.frame(row = r[single], mu = if (size == "mass") lm[single] else len[single],
                              sigma = 0, share = 1, tilt = tilt[single], logq = 0,
-                             kind = "taxon_mean", stringsAsFactors = FALSE)
+                             kind = "taxon_mean", slope = b[single], u = 0, stringsAsFactors = FALSE)
   }
   if (any(lognormal)) {
     sl <- sqrt(log1p(sim$length_cv[r[lognormal]]^2))
@@ -408,15 +426,16 @@ size_components <- function(data, r, size) {
     parts[[3]] <- data.frame(row = r[lognormal],
                              mu = (if (size == "mass") lm[lognormal] else len[lognormal]) - sm^2 / 2,
                              sigma = sm, share = 1, tilt = tilt[lognormal], logq = 0,
-                             kind = "lognormal", stringsAsFactors = FALSE)
+                             kind = "lognormal", slope = b[lognormal], u = 0, stringsAsFactors = FALSE)
   }
   for (k in which(measured)) {
     i <- r[k]
     v <- ind[ind$group == sim$length_group[i], , drop = FALSE]
-    logq <- b[k] * (log(v$length_mm) - len[k])
+    u <- log(v$length_mm) - len[k]
+    logq <- b[k] * u
     parts[[length(parts) + 1L]] <- data.frame(
       row = i, mu = if (size == "mass") lm[k] + logq else log(v$length_mm), sigma = 0,
-      share = v$n / sum(v$n), tilt = tilt[k], logq = logq, kind = "measured",
+      share = v$n / sum(v$n), tilt = tilt[k], logq = logq, kind = "measured", slope = b[k], u = u,
       stringsAsFactors = FALSE)
   }
   out <- do.call(rbind, parts)
@@ -432,17 +451,21 @@ size_components <- function(data, r, size) {
 # `lm` the log mean mass of their rows. Returns the estimate (the median of
 # the draws for the sizes, their mean for the shares) and the limits of each
 # indicator.
-size_indicators <- function(cg, a_c, shift, size, bounds, lm, p) {
+size_indicators <- function(cg, a_c, shift, size, bounds, lm, p, logq = NULL) {
   sig <- cg$sigma
   w <- a_c / sum(a_c)
+  # Log masses of the measured individuals relative to the mean of their row:
+  # one column per draw (`logq`, version 0.8.0: at the slope of each draw), or
+  # those at the estimated slope.
+  q <- if (is.null(logq)) cg$logq else logq
   # Log locations of the sizes and log masses of the components in each draw.
   mu0 <- matrix(cg$mu, nrow = nrow(cg), ncol = 1L)
   mass_log <- if (size == "mass") {
-    if (is.null(shift)) mu0 + sig^2 / 2 else cg$mu + sig^2 / 2 + shift
+    if (is.null(shift)) mu0 + sig^2 / 2 else cg$mu - cg$logq + q + sig^2 / 2 + shift
   } else {
-    if (is.null(shift)) matrix(lm + cg$logq, ncol = 1L) else lm + cg$logq + shift
+    if (is.null(shift)) matrix(lm + cg$logq, ncol = 1L) else lm + q + shift
   }
-  mu <- if (size == "mass" && !is.null(shift)) cg$mu + shift else mu0
+  mu <- if (size == "mass" && !is.null(shift)) cg$mu - cg$logq + q + shift else mu0
   summarise <- function(x, centre = stats::median) {
     c(centre(x), stats::quantile(x, probs = p, names = FALSE))
   }
@@ -551,8 +574,8 @@ check_by <- function(by, call = sys.call(-1)) {
 }
 
 check_n_draws <- function(n_draws, call = sys.call(-1)) {
-  if (!is.numeric(n_draws) || length(n_draws) != 1L || is.na(n_draws) || n_draws < 100 ||
-      n_draws != round(n_draws)) {
+  if (!is.numeric(n_draws) || length(n_draws) != 1L || !is.finite(n_draws) || n_draws < 100 ||
+      n_draws != round(n_draws) || n_draws > .Machine$integer.max) {
     abort_input(sprintf("`n_draws` must be a whole number of at least 100, not %s.",
                         describe_value(n_draws)), call = call)
   }

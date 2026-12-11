@@ -1,6 +1,13 @@
 ## Submission
 
-This is a new package (first submission to CRAN).
+This is a new package (first submission to CRAN), version 0.8.0.
+
+## Test environments
+
+* Local: Ubuntu 24.04, R 4.3.3 (`R CMD check --as-cran`, also without the
+  suggested packages).
+* GitHub Actions: macOS and Windows (R release); Ubuntu (R-devel, release and
+  oldrel-1).
 
 ## R CMD check results
 
@@ -8,6 +15,13 @@ This is a new package (first submission to CRAN).
 
 * checking CRAN incoming feasibility ... NOTE
   New submission
+
+  Possibly misspelled words in DESCRIPTION:
+    al, bacterioplankton, biovolumes, Deuer, DOI, Dumont, et,
+    Kremer, Leeuwen, Lessard, macroinvertebrates, Menden, Moreau
+
+  They are the names of the authors of the cited works (with "et al."), terms
+  of aquatic ecology and "DOI".
 
 ## Notes for the reviewers
 
@@ -19,4 +33,4 @@ This is a new package (first submission to CRAN).
 * The reference tables in `R/sysdata.rda` hold the parameters of
   hierarchical models fitted to published data sets and compilations, which
   `cite_sources()` lists with their citation, DOI and licence; the package
-  does not include the data themselves.
+  does not include the data themselves (see `inst/COPYRIGHTS`).

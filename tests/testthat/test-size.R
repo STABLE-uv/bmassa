@@ -74,13 +74,16 @@ test_that("length classes: shares of individuals and of biomass by hand", {
   sim <- f$est$simulation$rows
   slope <- function(i) f$est$reference$nodes$path_slope[sim$node[i]]
   # Measured lengths (S2): a quarter of the individuals in [0, 5); the shares
-  # of biomass are those of the masses at each length, the same in every draw.
+  # of biomass are those of the masses at each length, at the slope of each
+  # draw (version 0.8.0): around those at the estimated slope, with an
+  # interval.
   expect_equal(shares("S2", "share_individuals"), c(0.25, 0.75, 0))
   b <- slope(which(e$site == "S2"))
   bio <- c(4^b, 3 * 8^b, 0) / (4^b + 3 * 8^b)
-  expect_equal(shares("S2", "share_biomass"), bio)
-  expect_equal(shares("S2", "share_biomass_lower"), bio)
-  expect_equal(shares("S2", "share_biomass_upper"), bio)
+  expect_equal(shares("S2", "share_biomass"), bio, tolerance = 0.02)
+  expect_true(all(shares("S2", "share_biomass_lower")[1:2] < bio[1:2] &
+                    shares("S2", "share_biomass_upper")[1:2] > bio[1:2]))
+  expect_equal(shares("S2", "share_biomass_lower")[3], 0)
   # Mean length with its spread (S3): lognormal lengths, and the biomass of
   # each class by numerical integration of the masses.
   sl <- sqrt(log(1 + 0.2^2))

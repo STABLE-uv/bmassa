@@ -1,5 +1,18 @@
-The code of bmassa is under the MIT licence (file LICENSE). The data files in
-inst/extdata come from other sources, under their own licences.
+The code of bmassa is under the MIT licence (file LICENSE). The reference
+tables in R/sysdata.rda derive from other sources, and the data files in
+inst/extdata and the recorded answers used by the tests come from other
+sources, under their own licences, as follows.
+
+R/sysdata.rda
+-------------
+
+The reference tables hold the parameters of the hierarchical models that the
+authors of bmassa fitted to published data sets and compilations (estimates
+at each node of the taxonomy, variance components, conversion factors), the
+published equations of the carbon of phytoplankton of Menden-Deuer and
+Lessard (2000, Limnology and Oceanography 45, 569-579), and the register of
+the sources: citation, DOI and licence of each, listed by cite_sources().
+They hold no records of the sources, which were used only to fit the models.
 
 inst/extdata/azoxystrobin/
 --------------------------
@@ -51,6 +64,14 @@ distributed under the BSD 2-Clause licence:
   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-taxa.csv, in both folders, holds the classification of the taxa in the
-Catalogue of Life eXtended Release, obtained with standardize_taxa() of
-bmassa through the GBIF species matching service.
+Classification in the Catalogue of Life
+---------------------------------------
+
+taxa.csv, in both folders of inst/extdata, holds the classification of the
+taxa in the Catalogue of Life eXtended Release (COL26.10 XR), obtained with
+standardize_taxa() of bmassa through the GBIF species matching service.
+tests/testthat/fixtures/colxr_answers.rds holds the answers of that service
+for the 19 names used by the tests (COL26.6 XR). Content of the Catalogue of
+Life is offered under the Creative Commons Attribution 4.0 International
+licence (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/: Catalogue
+of Life Foundation, Amsterdam, https://www.catalogueoflife.org.

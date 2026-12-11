@@ -114,7 +114,17 @@ conversion_columns <- c("converted_from", "conversion", "conversion_sources")
 #' normal with mean \eqn{\eta_A} and variance \eqn{\tau_A^2}, the log mass in
 #' \eqn{B} is
 #' \deqn{\ln m_B = \ln m_A + s \ln f, \qquad \ln f \sim N(\eta_f, \tau_f^2)}{ln m_B = ln m_A + s ln f, ln f ~ N(eta_f, tau_f^2)}
-#' where \eqn{\ln f} is predicted for the taxon by the conversion model of its
+#' for the energy densities, and with \eqn{\mathrm{logit}\, f \sim N(\eta_f,
+#' \tau_f^2)}{logit f ~ N(eta_f, tau_f^2)} for the fractions (from version
+#' 0.8.0): the mass ratios of a part of the organism to a whole that contains
+#' it (dry to wet mass, AFDM to dry mass, carbon, nitrogen and phosphorus to
+#' dry mass or AFDM), whose factor stays below 1, so that, for instance, the
+#' AFDM never exceeds the dry mass in the draws of
+#' [simulate()][simulate.bmassa_estimate()]. For a
+#' fraction the estimates take \eqn{s \ln f} as normal with its variance and
+#' with the mean that keeps the mean of \eqn{f^s} (computed by quadrature),
+#' and the simulations draw \eqn{f} itself. The prediction
+#' (\eqn{\ln f} or \eqn{\mathrm{logit}\, f}{logit f}) is made for the taxon by the conversion model of its
 #' domain from \eqn{A} to \eqn{B} (\eqn{s = 1}) or, if there is none, from
 #' \eqn{B} to \eqn{A} (\eqn{s = -1}); without either, the conversion goes
 #' through dry mass (for fish, carbon, nitrogen and phosphorus come from wet to
@@ -129,11 +139,11 @@ conversion_columns <- c("converted_from", "conversion", "conversion_sources")
 #' studies, so the differences between studies are part of the variation
 #' between records, and most models have one to four sources, too few to
 #' estimate a variance between them (those of carbon, nitrogen and phosphorus
-#' of invertebrates have nine to eleven). A source with its own methods may
-#' still deviate as a whole: in
-#' cross-validation, with each source left out in turn, 66 % of the wet to
-#' dry mass factors and 61 % of the dry mass to carbon factors of invertebrates
-#' fell inside their 95 % intervals. The errors of the factor and of the mass are
+#' of invertebrates have ten to twelve). A source with its own methods may
+#' still deviate as a whole: in cross-validation, with each source left out in
+#' turn, 66 % of the wet to dry mass factors of invertebrates fell inside their
+#' 95 % intervals, against 81-95 % of their carbon, nitrogen and phosphorus
+#' factors. The errors of the factor and of the mass are
 #' independent: \eqn{\tau_B^2 = \tau_A^2 + \tau_f^2}{tau_B^2 = tau_A^2 + tau_f^2}.
 #'
 #' **Energy.** The factor is an energy density in J per ug of the mass of the
@@ -483,6 +493,7 @@ convert_currency.default <- function(data, ...) {
 #' @export
 convert_currency.bmassa_estimate <- function(data, to, habitat = NULL, unit = NULL, ...) {
   check_dots_empty(...)
+  check_estimate_version(data)
   check_conversion_args(to, habitat, unit)
   data <- convert_estimate(data, to, habitat, unit)
   n_failed <- attr(data, "n_failed")
@@ -521,6 +532,7 @@ convert_estimate <- function(data, to, habitat, unit) {
   failed <- !is.na(native$ind_median) & is.na(out$ind_median)
   data$native <- native
   data$estimates <- out
+  data$diagnostics[c("n_rows", "n_estimated", "by_method_level", "reasons")] <- estimate_diagnostics(out)
   data$simulation$conversion <- plan[c("steps", "missing_keys", "shift", "slope")]
   data$settings$conversion <- list(to = to, habitat = habitat, unit = unit)
   data$diagnostics$conversion <- as.data.frame(table(
@@ -560,6 +572,15 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
   steps <- list()
   missing_keys <- list()
   route <- function(dom, from, target) {
+    # A part of the dry mass (AFDM, carbon, nitrogen, phosphorus) of a wet
+    # mass goes through the dry mass when the domain has both models (version
+    # 0.8.0: the AFDM of fish), so that in joint draws it stays below the dry
+    # mass.
+    if (from == "wet_mass" && target %in% c("afdm", "carbon", "nitrogen", "phosphorus")) {
+      a <- route(dom, "wet_mass", "dry_mass")
+      b <- route(dom, "dry_mass", target)
+      if (!is.null(a) && !is.null(b)) return(c(a, b))
+    }
     direct <- paste(dom, paste0(from, "_to_", target))
     inverse <- paste(dom, paste0(target, "_to_", from))
     if (direct %in% cm$model) return(list(list(model = direct, sign = 1)))
@@ -625,7 +646,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
       for (cv in conv) {
         shift[i] <- shift[i] + cv$sign * cv$eta
         v_add[i] <- v_add[i] + cv$v_population + cv$v_mean
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "convention", model = cv$model, node = NA_integer_, sign = cv$sign,
           eta = cv$eta, v_population = cv$v_population, v_source = cv$v_mean, v_habitat = 0,
           habitat_node = NA_integer_, stringsAsFactors = FALSE)
@@ -662,7 +683,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         note[i] <- paste("wet mass with the conventional density of 1 g/cm3 (uncertainty not",
                          "quantified; the buoyant density of cultured bacteria is 1.09-1.13 g/cm3,",
                          "Bratbak and Dundas 1984)")
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "density", model = NA_character_, node = NA_integer_, sign = 1,
           eta = NA_real_, v_population = 0, v_source = 0, v_habitat = 0, habitat_node = NA_integer_,
           stringsAsFactors = FALSE)
@@ -690,7 +711,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
                                  "bacterioplankton (%s-%s um3): extrapolated"),
                            format(cb$x_min), format(cb$x_max))
       }
-      steps[[length(steps) + 1L]] <- data.frame(
+      steps[[length(steps) + 1L]] <- new_step(
         row = i, type = "allometry", model = "bacterioplankton carbon_volume", node = NA_integer_,
         sign = 1, eta = NA_real_, v_population = log(10)^2 * cb$sd_residual^2,
         v_source = log(10)^2 * cb$sd_source^2, v_habitat = 0, habitat_node = NA_integer_,
@@ -708,7 +729,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         csrc[i] <- paste(sort(unique(c(strsplit(cb$sources, ";", fixed = TRUE)[[1]],
                                        strsplit(rm$sources, ";", fixed = TRUE)[[1]]))),
                          collapse = ";")
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "convention", model = paste("bacterioplankton", el), node = NA_integer_,
           sign = -1, eta = rm$intercept, v_population = rm$sd_residual^2,
           v_source = rm$var_intercept + rm$sd_source^2, v_habitat = 0, habitat_node = NA_integer_,
@@ -729,7 +750,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         csrc[i] <- "cen2015"
         note[i] <- paste("wet mass with the conventional density of 1 g/cm3 (uncertainty not",
                          "quantified; measured densities of algal cells are 1.04-1.10 g/cm3)")
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "density", model = NA_character_, node = NA_integer_, sign = 1,
           eta = NA_real_, v_population = 0, v_source = 0, v_habitat = 0, habitat_node = NA_integer_,
           stringsAsFactors = FALSE)
@@ -766,7 +787,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
                           if (prok) " (extrapolated: prokaryote)" else "")
       csrc[i] <- eq$source_id
       note[i] <- "uncertainty of the carbon-volume equation not quantified"
-      steps[[length(steps) + 1L]] <- data.frame(
+      steps[[length(steps) + 1L]] <- new_step(
         row = i, type = "carbon", model = NA_character_, node = NA_integer_, sign = 1,
         eta = NA_real_, v_population = 0, v_source = 0, v_habitat = 0, habitat_node = NA_integer_,
         stringsAsFactors = FALSE)
@@ -790,7 +811,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         note[i] <- sprintf(paste("%s from carbon with the molar %s of lake seston, which holds detritus and",
                                  "bacteria besides phytoplankton; uncertainty of the carbon-volume equation",
                                  "not quantified"), to, if (to == "nitrogen") "C:N" else "C:P")
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "convention", model = paste("phytoplankton", el, "seston"),
           node = NA_integer_, sign = -1, eta = rm$intercept, v_population = rm$sd_residual^2,
           v_source = rm$var_intercept + rm$sd_source^2, v_habitat = 0, habitat_node = NA_integer_,
@@ -809,7 +830,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         note[i] <- paste("energy from carbon with the factor of marine net phytoplankton of Platt",
                          "and Irwin (1973), extrapolated; gross energy; uncertainty of the",
                          "carbon-volume equation not quantified")
-        steps[[length(steps) + 1L]] <- data.frame(
+        steps[[length(steps) + 1L]] <- new_step(
           row = i, type = "convention", model = "phytoplankton carbon_to_energy convention",
           node = NA_integer_, sign = 1, eta = cv$eta, v_population = cv$v_population,
           v_source = cv$v_mean, v_habitat = 0, habitat_node = NA_integer_,
@@ -832,7 +853,7 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
                           if (asp) "Asplanchna, Dumont et al. 1975" else "US EPA 2016")
       csrc[i] <- if (asp) "dumont1975;usepa2016" else "usepa2016"
       note[i] <- "conventional dry to wet mass ratio of rotifers (uncertainty not quantified)"
-      steps[[length(steps) + 1L]] <- data.frame(
+      steps[[length(steps) + 1L]] <- new_step(
         row = i, type = "convention", model = NA_character_, node = NA_integer_, sign = 1,
         eta = NA_real_, v_population = 0, v_source = 0, v_habitat = 0, habitat_node = NA_integer_,
         stringsAsFactors = FALSE)
@@ -883,8 +904,13 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
         } else {
           k <- which(cn$model == m & cn$level == "habitat" & cn$node == habitat)
           if (length(k) == 1L) {
+            # A known habitat (version 0.8.0): the variance of the path given
+            # the global parameters of the model plus that of the habitat
+            # effect with its covariances (q'Gq).
+            gm <- model_globals(reference$conversion_globals, m)
+            if (is.null(gm)) abort_internal(sprintf("conversion model %s has no global parameters", m))
             eta <- eta + cn$effect[k]
-            v_hab <- cn$effect_var[k]
+            vp <- cn$path_var_cond[j] + global_var(prediction_loadings(cn, j, gm, paste("habitat", habitat)), gm)
             h_node <- k
           } else {
             v_hab <- comp_value(m, "habitat")
@@ -893,18 +919,31 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
           }
         }
       }
-      eta_add <- eta_add + st$sign * eta
-      var_add <- var_add + vp + vm + v_pop + v_src + v_hab
+      # A fraction (version 0.8.0) is predicted on the logit scale: its step
+      # enters the log mass with the mean and variance of the log of the
+      # factor (raised to the sign of the step).
+      v_step <- vp + vm + v_pop + v_src + v_hab
+      if (identical(cm$scale[cm$model == m], "logit")) {
+        ls <- logit_step(eta, v_step, st$sign)
+        shift_step <- ls$shift
+        var_step <- ls$var
+      } else {
+        shift_step <- st$sign * eta
+        var_step <- v_step
+      }
+      eta_add <- eta_add + shift_step
+      var_add <- var_add + var_step
       ends <- unlist(cm[cm$model == m, c("from", "to")])
       if (st$sign < 0) ends <- rev(ends)
       labs <- c(labs, sprintf("%s->%s: %s%s, %s %s", ends[1], ends[2],
                               if (st$sign < 0) "inverse of " else "", m, cn$level[j], cn$node[j]))
       srcs <- c(srcs, strsplit(cn$sources[j], ";", fixed = TRUE)[[1]])
       if (!is.na(mt$note)) note[i] <- append_note(note[i], mt$note)
-      row_steps[[length(row_steps) + 1L]] <- data.frame(
+      row_steps[[length(row_steps) + 1L]] <- new_step(
         row = i, type = "factor", model = m, node = j, sign = st$sign, eta = eta,
         v_population = v_pop, v_source = v_src, v_habitat = v_hab, habitat_node = h_node,
-        stringsAsFactors = FALSE)
+        stringsAsFactors = FALSE, scale = if (identical(cm$scale[cm$model == m], "logit")) "logit" else "ln",
+        shift = shift_step)
       row_keys[[length(row_keys) + 1L]] <- unname(keys)
     }
     if (!ok) next
@@ -952,10 +991,10 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
   }
   # Steps of the representative rows, then one copy per row of the taxon.
   tmpl <- if (length(steps)) do.call(rbind, steps) else
-    data.frame(row = integer(0), type = character(0), model = character(0), node = integer(0),
-               sign = numeric(0), eta = numeric(0), v_population = numeric(0),
-               v_source = numeric(0), v_habitat = numeric(0), habitat_node = integer(0),
-               stringsAsFactors = FALSE)
+    new_step(row = integer(0), type = character(0), model = character(0), node = integer(0),
+             sign = numeric(0), eta = numeric(0), v_population = numeric(0),
+             v_source = numeric(0), v_habitat = numeric(0), habitat_node = integer(0),
+             stringsAsFactors = FALSE, scale = character(0), shift = numeric(0))
   rr <- which(has_eta)
   idx_list <- lapply(rr, function(r) which(tmpl$row == rep_of[r]))
   idx <- unlist(idx_list)
@@ -966,6 +1005,43 @@ plan_conversions <- function(native, simulation, reference, to, habitat, unit) {
   list(shift = shift, slope = slope, v_add = v_add, unit = new_unit, converted = converted,
        in_to = in_to, quantified = quantified, label = label, sources = csrc, reason = reason,
        note = note, steps = steps, missing_keys = missing_keys, sim = sim)
+}
+
+# A step of a conversion: one row of `steps`, with the scale of its model
+# ("ln", or "logit" for the fractions of version 0.8.0) and, for a factor,
+# its contribution to the shift of the log mass.
+new_step <- function(..., scale = "ln", shift = NA_real_) {
+  data.frame(..., scale = scale, shift = shift)
+}
+
+# Fractions (version 0.8.0): their models predict the logit of the factor, X
+# ~ N(mu, v). In the analytic summaries the log of the factor raised to the
+# sign of the step enters as normal with the variance of ln f^s and the mean
+# that keeps the mean of f^s (Gauss-Hermite quadrature; E[1/f] = 1 +
+# exp(-mu + v/2)); the simulations draw the factor itself, below 1.
+logit_step <- function(mu, v, sign) {
+  gh <- gauss_hermite()
+  lf <- stats::plogis(mu + sqrt(2 * v) * gh$x, log.p = TRUE)
+  w <- gh$w / sqrt(pi)
+  m1 <- sum(w * lf)
+  var_ln <- max(sum(w * lf^2) - m1^2, 0)
+  mean_fs <- if (sign > 0) sum(w * exp(lf)) else 1 + exp(-mu + v / 2)
+  list(shift = log(mean_fs) - var_ln / 2, var = var_ln)
+}
+
+# Nodes and weights of the Gauss-Hermite quadrature (weight exp(-x^2)), by
+# the eigenvalues of the Jacobi matrix (Golub and Welsch 1969); computed once.
+gh_cache <- new.env(parent = emptyenv())
+gauss_hermite <- function(n = 40L) {
+  key <- as.character(n)
+  if (is.null(gh_cache[[key]])) {
+    i <- seq_len(n - 1L)
+    J <- matrix(0, n, n)
+    J[cbind(i, i + 1L)] <- J[cbind(i + 1L, i)] <- sqrt(i / 2)
+    e <- eigen(J, symmetric = TRUE)
+    assign(key, list(x = e$values, w = sqrt(pi) * e$vectors[1, ]^2), envir = gh_cache)
+  }
+  gh_cache[[key]]
 }
 
 # One row of the plankton models of the reference (version 0.7.0).

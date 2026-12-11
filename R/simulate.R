@@ -8,6 +8,7 @@ summarize_biomass.bmassa_estimate <- function(data, by = "site", level = 0.95, n
                                                 population_effect = "shared", population_by = NULL,
                                                 na_rm = FALSE, seed = NULL, ...) {
   check_dots_empty(...)
+  check_estimate_version(data)
   check_by(by)
   check_level(level)
   check_n_draws(n_draws)
@@ -128,7 +129,7 @@ draw_totals <- function(x, est, cid, n_totals, n_draws, population_effect, group
 # is NULL or the group of the populations of every row of the estimates: with
 # "shared", the rows of a taxon and stage share their population only within
 # a group.
-draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
+draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL, slope_dev = FALSE) {
   sim <- x$simulation$rows[est, , drop = FALSE]
   keys <- x$simulation$missing_keys[est]
   ref <- x$reference
@@ -140,15 +141,23 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
   }
   lwr <- sim$method %in% c("length", "typical_length")
   out <- matrix(sim$eta, nrow = n_draws, ncol = nrow(sim), byrow = TRUE)
-  # 1. Errors of the nodes, from the root down (bacterioplankton with a cell
-  # volume of its own has no node and no error).
+  # Deviation of the slope of the length-mass relation of each row in each
+  # draw (version 0.8.0: those of its node and of its missing levels), for the
+  # measured lengths (step 3b) and for summarize_size().
+  dB <- matrix(0, nrow = n_draws, ncol = nrow(sim))
+  # 1. Errors of the nodes, from the root down, given the global parameters
+  # of their models (step 2); bacterioplankton with a cell volume of its own
+  # has no node and no error.
   used <- unique(sim$node[!is.na(sim$node)])
   err <- draw_node_errors(used, nodes, n_draws)
   for (u in used) {
     cols <- which(sim$node == u)
     eu <- err[[as.character(u)]]
     out[, cols] <- out[, cols] + eu[, 1]
-    if (ncol(eu) == 2L) out[, cols] <- out[, cols] + eu[, 2] %o% sim$xc[cols]
+    if (ncol(eu) == 2L) {
+      out[, cols] <- out[, cols] + eu[, 2] %o% sim$xc[cols]
+      dB[, cols] <- dB[, cols] + eu[, 2]
+    }
   }
   # 1b. Typical lengths of tadpoles without lengths (version 0.6.0): the
   # errors of the node of the model of typical lengths and of its missing
@@ -162,6 +171,9 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
       cols <- tl[sim$length_node[tl] == u]
       out[, cols] <- out[, cols] + err_l[[as.character(u)]][, 1] %o% sim$length_slope[cols]
     }
+    lg <- global_errors(nodes, ref$globals, nodes$model[sim$length_node[tl]], sim$length_node[tl],
+                        vector("list", length(tl)), n_draws)
+    out[, tl] <- out[, tl] + lg * rep(sim$length_slope[tl], each = n_draws)
     lkeys <- x$simulation$length_missing_keys[est]
     if (is.null(lkeys)) lkeys <- vector("list", length(est))
     rows_of_l <- rows_by_key(lkeys)
@@ -172,30 +184,16 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
       out[, cols] <- out[, cols] + e %o% sim$length_slope[cols]
     }
   }
-  # 2. Stage effects.
-  for (s in unique(stats::na.omit(sim$stage_node))) {
-    cols <- which(sim$stage_node == s)
-    out[, cols] <- out[, cols] + stats::rnorm(n_draws, 0, sqrt(nodes$effect_var[s]))
-  }
-  # 2b. Fixed contrasts of stage (copepodites and nauplii of copepods): the
-  # error of a contrast is shared by its rows (one standard normal per
-  # contrast) and covaries with the error of the path of each node, so that
-  # each row has the variance of its prediction (path + contrast).
-  if (!is.null(sim$contrast)) {
-    for (k in unique(stats::na.omit(sim$contrast))) {
-      z <- stats::rnorm(n_draws)
-      for (u in unique(sim$node[sim$contrast %in% k])) {
-        cols <- which(sim$contrast %in% k & sim$node == u)
-        m <- sim$model[cols[1]]
-        vk <- ref$fixed$se[ref$fixed$model == m & ref$fixed$term == paste0("c_", k)]^2
-        ck <- nodes[[paste0("contrast_cov_", k)]][u]
-        vu <- nodes$path_var[u]
-        b <- if (vu > 0) ck / vu else 0
-        e <- b * err[[as.character(u)]][, 1] + sqrt(max(vk - b^2 * vu, 0)) * z
-        out[, cols] <- out[, cols] + e
-      }
-    }
-  }
+  # 2. Global parameters (version 0.8.0): the stage effects, contrasts and
+  # sources of each model, drawn once and shared by its rows; each row takes
+  # them through the loadings of its node plus its own stage and contrast, so
+  # that the rows of a contrast share one realization of it and the stage
+  # effects covary with the paths as in the fit.
+  terms <- lapply(seq_len(nrow(sim)), function(i) {
+    c(if (!is.na(sim$stage_node[i])) paste("stage", nodes$node[sim$stage_node[i]]),
+      if (!is.null(sim$contrast) && !is.na(sim$contrast[i])) paste("contrast", sim$contrast[i]))
+  })
+  out <- out + global_errors(nodes, ref$globals, sim$model, sim$node, terms, n_draws)
   # 3. Missing levels: one deviation per missing node.
   rows_of <- rows_by_key(keys)
   for (k in names(rows_of)) {
@@ -208,8 +206,24 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
                     comp_value(m, l, "intercept_slope"), comp_value(m, l, "slope")), 2L)
       d <- rmvnorm0(n_draws, S)
       out[, cols] <- out[, cols] + d[, 1] + d[, 2] %o% sim$xc[cols]
+      dB[, cols] <- dB[, cols] + d[, 2]
     } else {
       out[, cols] <- out[, cols] + stats::rnorm(n_draws, 0, sqrt(comp_value(m, l, "intercept")))
+    }
+  }
+  # 3b. Measured individuals (version 0.8.0): the log of the mean of the
+  # masses of their lengths at the slope of each draw, from the log mean mass
+  # at the estimated slope (`eta_point`, that of the length of their mean
+  # mass, `length_used`).
+  mi <- which(lwr & sim$length_basis %in% "individuals" & !is.na(sim$eta_point))
+  if (length(mi)) {
+    lens <- x$simulation$lengths
+    for (k in mi) {
+      v <- lens[lens$group == sim$length_group[k], , drop = FALSE]
+      u <- log(v$length_mm / sim$length_used[k])
+      lw <- outer(dB[, k] + nodes$path_slope[sim$node[k]], u) + rep(log(v$n / sum(v$n)), each = n_draws)
+      mx <- apply(lw, 1L, max)
+      out[, k] <- out[, k] + (sim$eta_point[k] - sim$eta[k]) + mx + log(rowSums(exp(lw - mx)))
     }
   }
   # 4. Populations (in bacterioplankton, samples: one per row).
@@ -239,6 +253,9 @@ draw_log_mass <- function(x, est, n_draws, population_effect, group = NULL) {
   if (!is.null(cv)) {
     out <- out * rep(cv$slope[est], each = n_draws) + rep(cv$shift[est], each = n_draws)
     out <- add_conversion_errors(out, x, est, cv, n_draws, population_effect, group)
+  }
+  if (slope_dev) {
+    attr(out, "slope_dev") <- dB * rep(if (is.null(cv)) 1 else cv$slope[est], each = n_draws)
   }
   out
 }
@@ -285,6 +302,13 @@ add_conversion_errors_joint <- function(outs, x, est, cvs, n_draws, population_e
   e <- matrix(0, nrow = n_draws, ncol = nrow(st))
   err <- draw_node_errors(unique(st$node[!is.na(st$node)]), cn, n_draws)
   for (k in which(!is.na(st$node))) e[, k] <- err[[as.character(st$node[k])]][, 1]
+  # Global parameters of the conversion models (version 0.8.0: the habitat
+  # effects), one draw per model shared by the steps of every currency; a
+  # step of known habitat adds that of its habitat.
+  terms <- lapply(seq_len(nrow(st)), function(k) {
+    if (is.na(st$habitat_node[k])) character(0) else paste("habitat", cn$node[st$habitat_node[k]])
+  })
+  e <- e + global_errors(cn, x$reference$conversion_globals, st$model, st$node, terms, n_draws)
   steps_of <- rows_by_key(keys)
   for (key in names(steps_of)) {
     parts <- strsplit(key, "\u001f", fixed = TRUE)[[1]]
@@ -326,10 +350,19 @@ add_conversion_errors_joint <- function(outs, x, est, cvs, n_draws, population_e
       e[, ks] <- e[, ks] + log(10) * d[, 1] + d[, 2] %o% sim$eta[st$row[ks]]
     }
   }
+  # A fraction (version 0.8.0) enters as the log of its factor drawn on the
+  # logit scale, less its share of the shift already in the log mass, so that
+  # the factor stays below 1 in every draw.
   col <- match(st$row, est)
+  logit <- st$scale %in% "logit"
   for (k in seq_len(nrow(st))) {
     j <- target[k]
-    outs[[j]][, col[k]] <- outs[[j]][, col[k]] + st$sign[k] * e[, k]
+    add <- if (logit[k]) {
+      st$sign[k] * stats::plogis(st$eta[k] + e[, k], log.p = TRUE) - st$shift[k]
+    } else {
+      st$sign[k] * e[, k]
+    }
+    outs[[j]][, col[k]] <- outs[[j]][, col[k]] + add
   }
   outs
 }
@@ -424,9 +457,13 @@ parent_row <- function(k, nodes) {
   nxt
 }
 
+# Variances and parent covariances of the paths: those given the global
+# parameters of the model (version 0.8.0), which equal the marginal ones in
+# models without globals.
 node_cov <- function(nodes, k) {
   if (is.na(nodes$path_var_slope[k])) {
-    matrix(nodes$path_var[k], 1L)
+    v <- nodes$path_var_cond[k]
+    matrix(if (is.na(v)) nodes$path_var[k] else v, 1L)
   } else {
     matrix(c(nodes$path_var[k], nodes$path_cov[k], nodes$path_cov[k], nodes$path_var_slope[k]), 2L)
   }
@@ -434,7 +471,8 @@ node_cov <- function(nodes, k) {
 
 parent_cov_matrix <- function(nodes, k, dim) {
   if (dim == 1L) {
-    matrix(nodes$parent_cov[k], 1L)
+    v <- nodes$parent_cov_cond[k]
+    matrix(if (is.na(v)) nodes$parent_cov[k] else v, 1L)
   } else {
     matrix(c(nodes$parent_cov[k], nodes$parent_cov_si[k], nodes$parent_cov_is[k],
              nodes$parent_cov_ss[k]), 2L)
@@ -481,9 +519,9 @@ rmvnorm0 <- function(n, S) {
 #'
 #' @param object Result of [estimate_biomass()] or [convert_currency()].
 #' @param nsim Number of draws (default 1000).
-#' @param seed `NULL` (default: the current random state is used) or a number:
-#'   the draws are then made with that seed and the random state of the session
-#'   is restored afterwards (`withr::with_seed()`).
+#' @param seed `NULL` (default: the current random state is used) or a whole
+#'   number: the draws are then made with that seed and the random state of
+#'   the session is restored afterwards (`withr::with_seed()`).
 #' @param population_effect How the variation between populations is shared:
 #'   `"shared"` (default; one draw per taxon and life stage for all its rows
 #'   or, with `population_by`, for its rows of each group) or `"independent"`
@@ -617,8 +655,9 @@ simulate.bmassa_estimate <- function(object, nsim = 1000, seed = NULL,
                                      population_effect = "shared", population_by = NULL,
                                      currency = NULL, unit = NULL, ...) {
   check_dots_empty(...)
-  if (!is.numeric(nsim) || length(nsim) != 1L || is.na(nsim) || nsim < 1 ||
-      nsim != round(nsim)) {
+  check_estimate_version(object, arg = "object")
+  if (!is.numeric(nsim) || length(nsim) != 1L || !is.finite(nsim) || nsim < 1 ||
+      nsim != round(nsim) || nsim > .Machine$integer.max) {
     abort_input(sprintf("`nsim` must be a whole number of at least 1, not %s.",
                         describe_value(nsim)))
   }
@@ -847,9 +886,10 @@ population_groups <- function(e, population_by, population_effect, call = sys.ca
 }
 
 check_seed <- function(seed, call = sys.call(-1)) {
-  if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L || is.na(seed))) {
-    abort_input(sprintf("`seed` must be NULL or a single number, not %s.", describe_value(seed)),
-                call = call)
+  if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+                           seed != round(seed) || abs(seed) > .Machine$integer.max)) {
+    abort_input(sprintf("`seed` must be NULL or a whole number (an integer for set.seed()), not %s.",
+                        describe_value(seed)), call = call)
   }
   invisible(seed)
 }

@@ -23,9 +23,9 @@
 
 \item{nsim}{Number of draws (default 1000).}
 
-\item{seed}{\code{NULL} (default: the current random state is used) or a number:
-the draws are then made with that seed and the random state of the session
-is restored afterwards (\code{withr::with_seed()}).}
+\item{seed}{\code{NULL} (default: the current random state is used) or a whole
+number: the draws are then made with that seed and the random state of
+the session is restored afterwards (\code{withr::with_seed()}).}
 
 \item{population_effect}{How the variation between populations is shared:
 \code{"shared"} (default; one draw per taxon and life stage for all its rows

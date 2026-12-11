@@ -25,3 +25,6 @@ dev/validation/*
 !dev/validation/source_effect_conversions.md
 !dev/validation/study_effect_lwr.R
 !dev/validation/study_effect_lwr.md
+!dev/validation/joint_errors.R
+!dev/validation/joint_errors.md
+!dev/validation/joint_exact_fixture.R

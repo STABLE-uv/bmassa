@@ -223,7 +223,7 @@ Network (NEON), a program sponsored by the U.S. National Science Foundation
 
 ## Status
 
-Version 0.7.0, not on CRAN. In cross-validation, the 95 %
+Version 0.8.0, not on CRAN. In cross-validation, the 95 %
 intervals cover 92-97 % of new populations of species in the reference and
 94-98 % of species left out (10 of the 14 length-mass equations of the 7
 species of tadpoles), and, with each source left out in turn, 91-97 % of the
@@ -241,6 +241,12 @@ to 3.3): measure lengths where possible.
   population means of Hrycik et al. (2024), so the estimates of benthic taxa
   measured only by Moreau depend on that correction (95 % interval 3.6 to
   11).
+- Some reference masses come from animals preserved in formalin and are not
+  corrected for it: the population means of benthic invertebrates of Hrycik
+  et al. (2024), the crustacean zooplankton of Culver et al. (1985) and the
+  length-mass relations of the CADSES lagoons. Preservation lowers the wet
+  and dry mass of many invertebrates, so these estimates may be low, in some
+  taxa by a third or more (`?estimate_biomass`).
 - Copepods without a stage are taken as adults: a count of a species that
   includes its copepodites is overestimated (1.4 to 3.6 times in the test
   with Tuesday Lake); give the copepodites as rows of their own.
@@ -257,9 +263,9 @@ to 3.3): measure lengths where possible.
   carbon, nitrogen and phosphorus of invertebrates and fish, four to twelve,
   one of them the Limno-STOICH database with 65 data sources), too few to
   estimate the variation between sources: with each source left out in turn,
-  65 % of the wet to dry mass factors of invertebrates fall inside their
+  66 % of the wet to dry mass factors of invertebrates fall inside their
   95 % intervals, against 81-95 % of their carbon, nitrogen and phosphorus
-  factors (version 0.6.0).
+  factors (version 0.8.0).
 - Tadpoles (version 0.6.0) come from the tadpoles of 11 species of four
   wetlands of Georgia, USA (Knapp et al. 2021), before the metamorphic
   climax: those at the climax, whose tail is being resorbed, are

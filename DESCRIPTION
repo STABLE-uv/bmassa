@@ -1,8 +1,8 @@
 Package: bmassa
 Title: Biomass of Aquatic Taxa from Abundances and Body Sizes
-Version: 0.7.0
+Version: 0.8.0
 Authors@R: c(
-    person("Pablo", "Amador Crespo", email = "pamadorc@gmail.com",
+    person("Pablo", "Amador", email = "pamadorc@gmail.com",
            role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0002-3793-8794")),
     person("Andreu", "Rico", role = "aut",
@@ -23,12 +23,13 @@ Description: Estimates the mean individual mass and the biomass of aquatic
     (2025) <doi:10.1111/fwb.70056>; phytoplankton carbon follows
     Menden-Deuer and Lessard (2000) <doi:10.4319/lo.2000.45.3.0569>.
 License: MIT + file LICENSE
-Copyright: See the file COPYRIGHTS for the data in inst/extdata, which come
-    from other sources under their own licences.
+Copyright: See the file COPYRIGHTS for the data in inst/extdata and in the
+    tests, which come from other sources under their own licences, and for
+    the sources of the parameters in R/sysdata.rda.
 URL: https://github.com/STABLE-uv/bmassa
 BugReports: https://github.com/STABLE-uv/bmassa/issues
 Encoding: UTF-8
-Language: en-US
+Language: en-GB
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 3.6.0)
