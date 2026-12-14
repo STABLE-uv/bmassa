@@ -18,8 +18,9 @@
   the reference now cover 94 % of its records (SD of z 1.04; before, 96 %
   and 0.89), with a median factor of 7.5 instead of 13.6. In Tuesday Lake
   (`vignette("tuesday-lake")`), 85 % of the measured masses fall inside
-  their intervals (91 % before): its rotifers and two of its cladocerans are
-  much lighter than predicted.
+  their intervals (91 % before). Ten of the masses outside, of rotifers and
+  of two cladocerans, are probably dry masses although the data give them as
+  fresh; taken as dry, 95 % fall inside.
 * Each model now has global parameters, drawn once and shared by its rows:
   the stage effects and contrasts of the invertebrates without lengths, the
   sources of the models with an effect of source (phytoplankton, adult

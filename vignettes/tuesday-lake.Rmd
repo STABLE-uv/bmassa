@@ -29,9 +29,11 @@ of its total.
 ## The data
 
 The package ships the nodes of the two webs as distributed in the R package
-*cheddar* (Hudson et al. 2013; BSD 2-Clause licence): `M` is the mean wet mass
-of an individual in kg (in the phytoplankton, of an "algal unit", a cell or
-a colony, from its volume) and `N` the individuals per m³.
+*cheddar* (Hudson et al. 2013; BSD 2-Clause licence): `M` is the mean mass of
+an individual in kg, of all the individuals and not only the adults, given as
+fresh (wet) mass for all species (Jonsson et al. 2005, pp. 7 and 24; in the
+phytoplankton, of an "algal unit", a cell or a colony, from its volume), and
+`N` the individuals per m³ of the epilimnion.
 
 ```{r data}
 path <- function(file) system.file("extdata", "tuesday_lake", file, package = "bmassa")
@@ -84,8 +86,9 @@ stopifnot(identical(taxa$taxon_id, units$taxon_id),
 ```
 
 Jonsson et al. (2005) measured the phytoplankton per algal unit, so it is
-counted in natural units; *Chaoborus* are larvae. Nothing else is known
-about the stages: the copepods are therefore taken as adults.
+counted in natural units; *Chaoborus* are larvae. The means include the young
+(the copepodites among the copepods), but their stages are not given: the
+copepods are taken as adults.
 
 ```{r taxa}
 taxa$count_unit <- ifelse(taxa$broad_group == "phytoplankton", "natural_unit", "individual")
@@ -135,8 +138,8 @@ interval, `median_ratio` the median of predicted over measured, and
 `width_95` the median ratio of the upper to the lower limit. About 85 % of
 the measured masses fall inside the intervals, fewer than the 95 % expected:
 92 % in the phytoplankton and all in the copepods and *Chaoborus*, but only
-68 % in the rotifers and five of seven in the cladocerans. The intervals are
-wide, because without lengths a taxon is predicted from the typical masses
+68 % in the rotifers and five of seven in the cladocerans, for a reason seen
+below. The intervals are wide, because without lengths a taxon is predicted from the typical masses
 of its species or relatives: they say how much a mass of an unmeasured
 population can differ from the typical one.
 
@@ -164,18 +167,45 @@ out[order(abs(log(out$ind_median / out$M_ug)), decreasing = TRUE), ]
 The algae are colonial (*Chrysosphaerella*, *Dinobryon*, *Gloeocystis*,
 *Synedra*), measured whole, whose natural units in the reference are single
 cells or small groups: `cells_per_unit` in `taxa` gives the cells of a
-colony counted whole. The rotifers outside their intervals (*Keratella*,
-*Kellicottia*, *Conochilus*, *Ploesoma*) are predicted 10 to 27 times as
-heavy as measured, and the rotifers in general about four times (median):
-those of Tuesday Lake are much lighter than those of the reference. The
-cladocerans *Bosmina* and *Diaphanosoma* of 1984 are predicted about ten
-times as heavy as measured, about the ratio of wet to dry mass, so their
-masses in *cheddar* may be dry masses. The copepods come out about twice as
-heavy: taken as adults, a count that includes copepodites is overestimated
-(as copepodites, with `life_stage = "copepodite"`, most come out lighter
-than measured, and their measured means lie between the two). The largemouth
-bass of 1986, introduced adults, are much heavier than the fish of the
-reference without lengths.
+colony counted whole. The largemouth bass of 1986, introduced adults, are
+much heavier than the fish of the reference without lengths. The rest are
+rotifers (*Keratella*, *Kellicottia*, *Conochilus*, *Ploesoma*) and the
+cladocerans *Bosmina* and *Diaphanosoma* of 1984, predicted 10 to 27 times
+as heavy as measured. Jonsson et al. (2005, p. 24) give all their masses as
+fresh weight, but these look like dry masses. Against the dry masses that
+*bmassa* predicts for the same taxa:
+
+```{r dry}
+zoo <- ab[ab$group %in% c("rotifers", "cladocerans", "copepods", "Chaoborus"), ]
+dry <- as.data.frame(estimate_biomass(zoo, taxa, unit = "ug", currency = "dry_mass"))
+k <- match(paste(e$site, e$taxon_id), paste(dry$site, dry$taxon_id))
+e$dry_ratio <- e$M_ug / dry$ind_median[k]
+e$inside_dry <- e$M_ug >= dry$ind_lower[k] & e$M_ug <= dry$ind_upper[k]
+z <- e[!e$inside & e$group %in% c("rotifers", "cladocerans"), ]
+z[order(z$dry_ratio), c("site", "taxon_id", "M_ug", "dry_ratio", "inside_dry")]
+stats::aggregate(dry_ratio ~ group, e[e$inside & !is.na(e$dry_ratio), ], stats::median)
+```
+
+`dry_ratio` is the measured mass over the predicted dry mass. These
+`r nrow(z)` masses are `r sprintf("%.1f", min(z$dry_ratio))` to
+`r sprintf("%.1f", max(z$dry_ratio))` times the predicted dry masses, and
+all fall inside their intervals; the other masses of the zooplankton are
+several times their dry masses (median by group in the second table), as
+wet masses are. In the length-mass relations of the reference, 1.55 µg is
+the dry mass of a *Bosmina* of about 0.4 mm, but the wet mass of one shorter
+than 0.2 mm. The masses of *Keratella* and *Kellicottia* are also round and
+mostly the same in both years (1.0, 1.5 or 2.0 × 10⁻¹¹ kg). They are
+probably dry masses given as fresh, which the source does not allow to
+confirm; taken as dry masses,
+`r sum(e$inside) + sum(z$inside_dry)` of the `r nrow(e)` masses
+(`r round(100 * (sum(e$inside) + sum(z$inside_dry)) / nrow(e))` %) fall
+inside their intervals.
+
+The copepods come out about twice as heavy: their means include the
+copepodites (Jonsson et al. 2005, p. 7), and a count that includes
+copepodites is overestimated when taken as adults (as copepodites, with
+`life_stage = "copepodite"`, most come out lighter than measured, and their
+measured means lie between the two).
 
 ## Biomass: measured against predicted totals
 
