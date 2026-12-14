@@ -73,6 +73,12 @@
 
 ## Bug fixes
 
+* The draws of correlated errors use a Cholesky factor computed by the
+  package itself instead of an eigen decomposition, whose vectors may change
+  sign between linear algebra libraries: a seed gave slightly different
+  draws on Linux with some BLAS and LAPACK builds than on Windows and macOS.
+  A seed now gives the same draws everywhere, though not the same as in
+  earlier versions.
 * A site, date or group called `"NA"` had the same key as a missing one: the
   lengths of a site `"NA"` went to every site (a missing site in `lengths`
   stands for all of them), and `summarize_biomass()` added up the groups

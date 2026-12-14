@@ -200,16 +200,16 @@ tot <- summarize_biomass(est_c, by = c("site", "broad_group"), na_rm = TRUE, see
 print(tot[, c("site", "broad_group", "biomass_unit", "biomass_mean", "biomass_lower",
               "biomass_upper", "n_missing")], digits = 3)
 #>    site       broad_group biomass_unit biomass_mean biomass_lower biomass_upper n_missing
-#> 1    L1         amphibian    ug/100 m2     4.25e+06      8.18e+04      1.97e+07         1
-#> 2    L1              fish    ug/100 m2     4.86e+07      3.15e+07      7.30e+07         0
-#> 3    L1 macroinvertebrate        ug/m2     3.01e+05      1.21e+05      6.67e+05         0
-#> 4    L1     phytoplankton        ug/mL     1.70e+00      2.40e-01      5.67e+00         0
-#> 5    L1       zooplankton         ug/L     2.51e+02      8.34e+01      5.82e+02         0
-#> 6    L2         amphibian    ug/100 m2     7.80e+06      1.50e+05      3.61e+07         1
-#> 7    L2              fish    ug/100 m2     4.45e+07      2.84e+07      7.02e+07         0
-#> 8    L2 macroinvertebrate        ug/m2     2.54e+05      9.63e+04      5.86e+05         0
-#> 9    L2     phytoplankton        ug/mL     1.98e+00      2.28e-01      7.94e+00         0
-#> 10   L2       zooplankton         ug/L     7.35e+01      1.51e+01      2.24e+02         1
+#> 1    L1         amphibian    ug/100 m2     4.25e+06      8.73e+04      2.47e+07         1
+#> 2    L1              fish    ug/100 m2     4.86e+07      3.08e+07      7.22e+07         0
+#> 3    L1 macroinvertebrate        ug/m2     3.01e+05      1.15e+05      6.85e+05         0
+#> 4    L1     phytoplankton        ug/mL     1.70e+00      2.40e-01      5.70e+00         0
+#> 5    L1       zooplankton         ug/L     2.51e+02      8.62e+01      5.71e+02         0
+#> 6    L2         amphibian    ug/100 m2     7.80e+06      1.60e+05      4.52e+07         1
+#> 7    L2              fish    ug/100 m2     4.45e+07      2.80e+07      6.81e+07         0
+#> 8    L2 macroinvertebrate        ug/m2     2.54e+05      9.62e+04      5.87e+05         0
+#> 9    L2     phytoplankton        ug/mL     1.98e+00      2.30e-01      7.89e+00         0
+#> 10   L2       zooplankton         ug/L     7.35e+01      1.48e+01      2.21e+02         1
 ```
 
 The size structure of each sample: the mean and median mass of the
@@ -223,14 +223,14 @@ sz <- summarize_size(est, by = c("site", "broad_group"), seed = 1)
 print(as.data.frame(sz)[, c("site", "broad_group", "mean_size", "median_size",
                             "share_excluded", "approximation")], digits = 3)
 #>    site       broad_group mean_size median_size share_excluded approximation
-#> 1    L1         amphibian  2.33e+04    2.10e+04          0.882         FALSE
-#> 2    L1              fish  7.97e+03    4.79e+02          0.000          TRUE
-#> 3    L1 macroinvertebrate  4.36e+00    2.27e+00          0.000          TRUE
-#> 4    L1     phytoplankton  3.29e-07    1.12e-07          0.000          TRUE
-#> 5    L1       zooplankton  7.64e-03    2.26e-04          0.000          TRUE
-#> 6    L2         amphibian  2.33e+04    2.10e+04          0.965         FALSE
+#> 1    L1         amphibian  2.31e+04    2.08e+04          0.882         FALSE
+#> 2    L1              fish  7.90e+03    4.79e+02          0.000          TRUE
+#> 3    L1 macroinvertebrate  4.25e+00    2.29e+00          0.000          TRUE
+#> 4    L1     phytoplankton  3.28e-07    1.12e-07          0.000          TRUE
+#> 5    L1       zooplankton  7.53e-03    2.25e-04          0.000          TRUE
+#> 6    L2         amphibian  2.31e+04    2.08e+04          0.965         FALSE
 #> 7    L2              fish  4.98e+03    4.79e+02          0.000          TRUE
-#> 8    L2 macroinvertebrate  3.34e+00    1.37e+00          0.000          TRUE
+#> 8    L2 macroinvertebrate  3.30e+00    1.36e+00          0.000          TRUE
 #> 9    L2     phytoplankton  1.77e-07    1.12e-07          0.000          TRUE
 #> 10   L2       zooplankton        NA          NA             NA            NA
 ```
@@ -253,12 +253,12 @@ d <- as.data.frame(sim, draws = 1:2)
 print(head(d[, c("draw", "site", "taxon_id", "habitat", "ind_mass", "biomass",
                  "biomass_unit")]), digits = 3)
 #>   draw site taxon_id habitat ind_mass  biomass biomass_unit
-#> 1    1   L1      t01    lake 4.45e-05 120132.6        mg/m2
-#> 2    1   L1      t02    lake 1.24e-07   4642.8        mg/m2
-#> 3    1   L1      t03    lake 1.46e-06    656.7        mg/m2
-#> 4    1   L1      t04    lake 1.34e-06  18082.3        mg/m2
-#> 5    1   L1      t05    lake 7.36e-07    662.3        mg/m2
-#> 6    1   L1      t06    lake 1.58e-04     82.7        mg/m2
+#> 1    1   L1      t01    lake 4.66e-05 125726.2        mg/m2
+#> 2    1   L1      t02    lake 1.30e-07   4866.1        mg/m2
+#> 3    1   L1      t03    lake 1.53e-06    687.7        mg/m2
+#> 4    1   L1      t04    lake 1.40e-06  18948.6        mg/m2
+#> 5    1   L1      t05    lake 7.71e-07    693.9        mg/m2
+#> 6    1   L1      t06    lake 1.59e-04     83.3        mg/m2
 ```
 
 ## Methods and decisions

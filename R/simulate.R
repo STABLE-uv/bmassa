@@ -487,16 +487,34 @@ pinv_sym <- function(S) {
   ev$vectors %*% (inv * t(ev$vectors))
 }
 
-# Draws from a centred normal distribution with covariance S (1 x 1 or
-# 2 x 2), through its eigen decomposition; negative eigenvalues from
-# rounding are set to zero.
+# Draws from a centred normal distribution with covariance S, through the
+# lower Cholesky factor of S (chol_psd()), so that a seed gives the same
+# draws whatever the BLAS and LAPACK libraries: the vectors of an eigen
+# decomposition may change sign between them.
 rmvnorm0 <- function(n, S) {
   if (length(S) == 1L) {
     return(matrix(stats::rnorm(n, 0, sqrt(max(S[1], 0))), ncol = 1L))
   }
-  ev <- eigen(S, symmetric = TRUE)
-  A <- ev$vectors %*% diag(sqrt(pmax(ev$values, 0)), nrow = length(ev$values))
-  matrix(stats::rnorm(n * ncol(S)), nrow = n) %*% t(A)
+  matrix(stats::rnorm(n * ncol(S)), nrow = n) %*% t(chol_psd(S))
+}
+
+# Lower triangular L with L L' = S, for a symmetric positive semi-definite S,
+# by the Cholesky algorithm written in R. A pivot that is not above a small
+# tolerance (a variance of zero, or a variable that the earlier ones
+# determine; or negative from rounding) gets a column of zeros.
+chol_psd <- function(S) {
+  k <- nrow(S)
+  L <- matrix(0, k, k)
+  tol <- k * max(abs(diag(S)), 0) * .Machine$double.eps * 100
+  for (j in seq_len(k)) {
+    h <- seq_len(j - 1L)
+    p <- S[j, j] - sum(L[j, h]^2)
+    if (p > tol) {
+      L[j, j] <- sqrt(p)
+      for (i in seq_len(k - j) + j) L[i, j] <- (S[i, j] - sum(L[i, h] * L[j, h])) / L[j, j]
+    }
+  }
+  L
 }
 
 # Draws for other packages -------------------------------------------------------

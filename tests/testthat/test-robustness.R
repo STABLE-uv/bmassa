@@ -126,3 +126,24 @@ test_that("size classes are as uncertain as the slope of the relation", {
   # The individuals of each class are counted, not drawn.
   expect_equal(cl$share_individuals_lower, cl$share_individuals_upper)
 })
+
+test_that("correlated draws do not depend on the linear algebra library", {
+  # A Cholesky factor written in R, not the vectors of an eigen
+  # decomposition, whose signs may differ between LAPACK libraries.
+  S <- matrix(c(2, 0.6, 0.6, 1), 2)
+  expect_equal(chol_psd(S), t(chol(S)), tolerance = 1e-14)
+  # Positive semi-definite: rank 2 of 3, and a variance of zero.
+  S2 <- tcrossprod(matrix(c(1, 2, 3, 0.5, -1, 2), 3))
+  expect_equal(tcrossprod(chol_psd(S2)), S2, tolerance = 1e-12)
+  expect_equal(chol_psd(diag(c(1, 0, 4))), diag(c(1, 0, 2)))
+  set.seed(5)
+  a <- rmvnorm0(4, S)
+  set.seed(5)
+  expect_equal(a, matrix(stats::rnorm(8), 4) %*% chol(S), tolerance = 1e-14)
+  # The covariances of the globals of the reference.
+  gl <- get_reference()$globals
+  for (m in unique(gl$model)) {
+    G <- do.call(rbind, lapply(strsplit(gl$cov[gl$model == m], ";", fixed = TRUE), as.numeric))
+    expect_equal(tcrossprod(chol_psd(G)), G, tolerance = 1e-12)
+  }
+})

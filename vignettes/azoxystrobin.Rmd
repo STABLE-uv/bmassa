@@ -184,9 +184,9 @@ check_coverage(taxa)
 
 There are no lengths, so the intervals are those of typical masses: about
 ×/÷ 7-13 for a genus of animals, 12-25 for a family of animals and for the
-phytoplankton, and wider for the units known only at a higher rank, such as the ostracods, the nauplii and the shrimp *Dugastella
-valentina*, from their class. The copepods without a stage are taken as
-adults (see below).
+phytoplankton, and wider for the units known only at a higher rank, such as
+the ostracods, the nauplii and the shrimp *Dugastella valentina*, from their
+class. The copepods without a stage are taken as adults (see below).
 
 ## Sampling effort and a common basis
 
