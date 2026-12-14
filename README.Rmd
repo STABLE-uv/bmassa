@@ -14,7 +14,7 @@ knitr::opts_chunk$set(
 options(width = 100)
 ```
 
-# *bmassa* <img src="man/figures/logo.png" align="right" height="139" alt="bmassa logo" />
+# *bmassa* <img src="man/figures/logo.png" align="right" height="167" alt="bmassa logo" />
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/STABLE-uv/bmassa/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/STABLE-uv/bmassa/actions/workflows/R-CMD-check.yaml)

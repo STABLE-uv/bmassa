@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Edit README.Rmd and render it with rmarkdown::render("README.Rmd", output_format = rmarkdown::github_document(html_preview = FALSE)) after installing the package. -->
 
-# *bmassa* <img src="man/figures/logo.png" align="right" height="139" alt="bmassa logo" />
+# *bmassa* <img src="man/figures/logo.png" align="right" height="167" alt="bmassa logo" />
 
 <!-- badges: start -->
 

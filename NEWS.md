@@ -105,6 +105,8 @@
 
 ## Other changes
 
+* The logo is the hexagon alone, without the name, and the README shows it
+  larger, as that of *bwebs*.
 * The help of `estimate_biomass()` and the README name the reference masses
   that come from animals preserved in formalin (the wet masses of Hrycik et
   al. 2024, on which those of benthic invertebrates without lengths rest;
